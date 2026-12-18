@@ -5,16 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>APP Tareas SUMA</title>
   <meta name="theme-color" content="#c8102e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Tareas SUMA" />
+  <link id="favicon-svg" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23c8102e'/%3E%3Cpath d='M36 38h10l6 38h40l8-28H52' fill='none' stroke='%23fff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='58' cy='92' r='6' fill='%23fff'/%3E%3Ccircle cx='88' cy='92' r='6' fill='%23fff'/%3E%3Cpath d='M58 55l7 7 13-15' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='98' cy='32' r='16' fill='%23f59e0b'/%3E%3Cpath d='M98 24v16M90 32h16' stroke='%23111827' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link id="apple-icon-svg" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23c8102e'/%3E%3Cpath d='M36 38h10l6 38h40l8-28H52' fill='none' stroke='%23fff' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='58' cy='92' r='6' fill='%23fff'/%3E%3Ccircle cx='88' cy='92' r='6' fill='%23fff'/%3E%3Cpath d='M58 55l7 7 13-15' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='98' cy='32' r='16' fill='%23f59e0b'/%3E%3Cpath d='M98 24v16M90 32h16' stroke='%23111827' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; }
-    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .kanban-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
     @media (max-width: 900px) { .kanban-grid { grid-template-columns: 1fr; } }
     .toast-enter { animation: slideUp 0.25s ease-out; }
     @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .date-picker-shell { position: relative; display: inline-flex; align-items: center; }
+    .date-picker-shell input[type="date"] {
+      position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+    }
   </style>
 </head>
 <body class="text-gray-900 min-h-screen pb-24">
@@ -23,9 +30,19 @@
   <header class="bg-[#c8102e] text-white sticky top-0 z-30 shadow-md">
     <div id="header-inner" class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3 transition-all">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-white text-[#c8102e] flex items-center justify-center font-black text-2xl shadow-sm shrink-0">+</div>
+        <div class="w-11 h-11 rounded-2xl bg-white p-1 shadow-sm shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 128 128" class="w-full h-full" aria-hidden="true">
+            <rect width="128" height="128" rx="24" fill="#c8102e"/>
+            <path d="M32 38h11l6 38h41l8-28H50" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="57" cy="92" r="6.5" fill="#fff"/>
+            <circle cx="88" cy="92" r="6.5" fill="#fff"/>
+            <path d="M57 55l7 7 14-16" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="100" cy="30" r="16" fill="#f59e0b"/>
+            <path d="M100 22v16M92 30h16" stroke="#111827" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+        </div>
         <div class="min-w-0">
-          <h1 class="font-extrabold text-lg leading-tight truncate">APP Tareas SUMA</h1>
+          <h1 class="font-extrabold text-lg leading-tight truncate tracking-tight">APP Tareas SUMA</h1>
           <div class="flex items-center gap-1.5 text-xs font-medium text-white/95">
             <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
             <span id="conn-text">Conectando...</span>
@@ -41,10 +58,11 @@
       </div>
     </div>
 
-    <!-- BARRA DE CONTROL DEL ENCARGADO (solo visible tras meter PIN) -->
+    <!-- BARRA DE CONTROL DEL ENCARGADO -->
     <div id="manager-bar" class="hidden bg-[#9f0c24] border-t border-white/15">
       <div id="manager-bar-inner" class="max-w-lg mx-auto px-4 py-2 flex flex-wrap items-center gap-2 text-xs font-bold">
         <button id="btn-new-task" class="px-3 py-1.5 rounded-lg bg-white text-[#c8102e] hover:bg-gray-100">+ Nueva tarea</button>
+        <button id="btn-load-daily" class="px-3 py-1.5 rounded-lg bg-sky-400 text-gray-950 hover:bg-sky-300">🔁 Diarias</button>
         <button id="btn-aviso" class="px-3 py-1.5 rounded-lg bg-amber-400 text-gray-900 hover:bg-amber-300">📢 Aviso</button>
         <button id="btn-employees" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">👥 Empleados</button>
         <button id="btn-ranking" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">🏆 Ranking</button>
@@ -59,7 +77,16 @@
   <!-- CONTENIDO PRINCIPAL -->
   <main id="main-container" class="max-w-lg mx-auto px-4 pt-3 transition-all">
 
-    <!-- PESTAÑAS (solo visibles en Modo Móvil) -->
+    <!-- ALERTA DE TAREAS ATRASADAS -->
+    <button id="overdue-banner" type="button" class="hidden w-full mb-3 bg-red-50 border border-red-300 text-red-900 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-sm text-left hover:bg-red-100/70 transition">
+      <div class="flex items-center gap-2 text-xs sm:text-sm font-bold">
+        <span>⚠️</span>
+        <span id="overdue-text"></span>
+      </div>
+      <span class="px-2 py-0.5 rounded-full bg-[#c8102e] text-white text-[11px] font-extrabold shrink-0">Ver</span>
+    </button>
+
+    <!-- PESTAÑAS (Modo Móvil) -->
     <div id="mobile-tabs" class="bg-white rounded-xl shadow-sm border border-gray-200 flex mb-3 overflow-hidden">
       <button data-tab="pendiente" class="tab-btn flex-1 py-2.5 text-sm font-bold border-b-2 border-[#c8102e] text-[#c8102e] flex items-center justify-center gap-1.5">
         Pendientes <span id="count-pendiente" class="px-1.5 py-0.5 text-xs rounded-full bg-[#c8102e] text-white">0</span>
@@ -72,17 +99,20 @@
       </button>
     </div>
 
-    <!-- BARRA DE FECHA (DD/MM/AAAA) -->
+    <!-- BARRA DE FECHA CON CALENDARIO -->
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 font-bold text-sm text-gray-800">
         <span>📅</span>
         <span id="current-date-label"></span>
       </div>
       <div class="flex items-center gap-1.5">
-        <button id="btn-prev-day" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día anterior">◀</button>
-        <input type="text" id="view-date-dmy" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-[106px] text-center px-2 py-1 rounded-lg border border-gray-300 text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
-        <button id="btn-next-day" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día siguiente">▶</button>
-        <button id="btn-go-today" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-red-50 text-[#c8102e] hover:bg-red-100">HOY</button>
+        <button id="btn-prev-day" type="button" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día anterior">◀</button>
+        <div class="date-picker-shell px-2.5 py-1 rounded-lg border border-gray-300 bg-gray-50 hover:bg-gray-100 text-xs font-extrabold text-gray-800">
+          <span id="view-date-label"></span>
+          <input type="date" id="view-date-picker" aria-label="Seleccionar fecha en calendario" />
+        </div>
+        <button id="btn-next-day" type="button" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día siguiente">▶</button>
+        <button id="btn-go-today" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-red-50 text-[#c8102e] hover:bg-red-100">HOY</button>
       </div>
     </div>
 
@@ -90,7 +120,7 @@
     <div id="aviso-banner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3.5 py-2.5 mb-3 flex items-start gap-2 shadow-sm">
       <span class="text-lg leading-none mt-0.5">📢</span>
       <div class="flex-1 text-sm font-semibold whitespace-pre-line" id="aviso-text"></div>
-      <button id="btn-edit-aviso-inline" class="hidden text-xs font-bold px-2 py-1 rounded bg-amber-200 hover:bg-amber-300">Editar</button>
+      <button id="btn-edit-aviso-inline" type="button" class="hidden text-xs font-bold px-2 py-1 rounded bg-amber-200 hover:bg-amber-300">Editar</button>
     </div>
 
     <!-- FILTRO DE COMPLETADAS (Modo Móvil) -->
@@ -210,12 +240,19 @@ create table if not exists public.historial_tareas (
   completado_en timestamptz default now()
 );
 
+create table if not exists public.configuracion (
+  clave text primary key,
+  valor text not null default '',
+  actualizado_en timestamptz default now()
+);
+
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to anon, authenticated;
 
 alter table public.empleados enable row level security;
 alter table public.tareas enable row level security;
 alter table public.historial_tareas enable row level security;
+alter table public.configuracion enable row level security;
 
 drop policy if exists "empleados_all" on public.empleados;
 create policy "empleados_all" on public.empleados for all to anon, authenticated using (true) with check (true);
@@ -224,9 +261,12 @@ drop policy if exists "tareas_all" on public.tareas;
 create policy "tareas_all" on public.tareas for all to anon, authenticated using (true) with check (true);
 
 drop policy if exists "historial_all" on public.historial_tareas;
-create policy "historial_all" on public.historial_tareas for all to anon, authenticated using (true) with check (true);`;
+create policy "historial_all" on public.historial_tareas for all to anon, authenticated using (true) with check (true);
 
-    const STORAGE_KEY = 'suma_tareas_app_v2';
+drop policy if exists "configuracion_all" on public.configuracion;
+create policy "configuracion_all" on public.configuracion for all to anon, authenticated using (true) with check (true);`;
+
+    const STORAGE_KEY = 'suma_tareas_app_v3';
     let supabaseClient = null;
     let supabaseClientKey = '';
     let realtimeChannel = null;
@@ -234,9 +274,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
     let undoPayload = null;
     let pendingTaskId = null;
 
-    // =========================================================
-    // UTILIDADES DE FECHA (DD/MM/AAAA <-> YYYY-MM-DD)
-    // =========================================================
     function getTodayISO() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -244,23 +281,8 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
 
     function isoToDMY(iso) {
       if (!iso) return '';
-      const clean = String(iso).slice(0, 10);
-      const parts = clean.split('-');
-      if (parts.length !== 3) return '';
-      return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    }
-
-    function dmyToISO(dmy) {
-      if (!dmy) return null;
-      const m = String(dmy).trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-      if (!m) return null;
-      const day = Number(m[1]);
-      const month = Number(m[2]);
-      const year = Number(m[3]);
-      if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-      const dt = new Date(year, month - 1, day);
-      if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
-      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const parts = String(iso).slice(0, 10).split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
     }
 
     function shiftISO(iso, deltaDays) {
@@ -273,8 +295,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       const parts = (iso || getTodayISO()).split('-').map(Number);
       const dt = new Date(parts[0], parts[1] - 1, parts[2]);
       const weekday = dt.toLocaleDateString('es-ES', { weekday: 'long' });
-      const wCap = weekday.charAt(0).toUpperCase() + weekday.slice(1);
-      return `${wCap}, ${isoToDMY(iso)}`;
+      return `${weekday.charAt(0).toUpperCase() + weekday.slice(1)}, ${isoToDMY(iso)}`;
     }
 
     function formatTime(iso) {
@@ -282,18 +303,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     }
 
-    function formatDateInputMask(el) {
-      el.addEventListener('input', () => {
-        let digits = el.value.replace(/\D/g, '').slice(0, 8);
-        if (digits.length > 4) digits = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-        else if (digits.length > 2) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
-        el.value = digits;
-      });
-    }
-
-    // =========================================================
-    // ESTADO GLOBAL
-    // =========================================================
     const state = {
       config: { ...DEFAULT_CONFIG },
       employees: [],
@@ -338,9 +347,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       document.getElementById('modal-body').innerHTML = '';
     }
 
-    // =========================================================
-    // IMÁGENES + PURGA 7 DÍAS
-    // =========================================================
     function compressImageFile(file, maxSide = 900, quality = 0.72) {
       return new Promise((resolve, reject) => {
         if (!file) return resolve('');
@@ -416,9 +422,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       }
     }
 
-    // =========================================================
-    // LOCAL STORAGE + SUPABASE
-    // =========================================================
     function loadLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -462,6 +465,32 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       text.textContent = label || (connected ? 'Supabase en vivo' : 'Modo Local');
     }
 
+    async function loadAvisoFromSupabase() {
+      if (!supabaseClient) return;
+      const { data, error } = await supabaseClient
+        .from('configuracion')
+        .select('valor')
+        .eq('clave', 'aviso_dia')
+        .maybeSingle();
+      if (!error && data) {
+        state.avisoDia = data.valor || '';
+      }
+    }
+
+    async function saveAviso(text) {
+      state.avisoDia = (text || '').trim();
+      saveLocal();
+      renderAll();
+      if (state.connected && supabaseClient) {
+        const { error } = await supabaseClient.from('configuracion').upsert({
+          clave: 'aviso_dia',
+          valor: state.avisoDia,
+          actualizado_en: new Date().toISOString()
+        });
+        if (error) showToast('Aviso guardado en local (crea la tabla configuracion en Supabase)');
+      }
+    }
+
     async function connectSupabase() {
       const url = (state.config.supabaseUrl || '').trim();
       const key = (state.config.supabaseKey || '').trim();
@@ -496,6 +525,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         state.employees = empRes.data || [];
         state.tasks = taskRes.data || [];
         state.history = histRes.data || [];
+        await loadAvisoFromSupabase();
         await purgeExpiredPhotos();
         saveLocal();
         updateConnBadge(true, 'Supabase en vivo');
@@ -516,6 +546,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas' }, () => refreshFromSupabase())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'empleados' }, () => refreshFromSupabase())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_tareas' }, () => refreshFromSupabase())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion' }, () => refreshFromSupabase())
         .subscribe();
     }
 
@@ -529,6 +560,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       if (!empRes.error) state.employees = empRes.data || [];
       if (!taskRes.error) state.tasks = taskRes.data || [];
       if (!histRes.error) state.history = histRes.data || [];
+      await loadAvisoFromSupabase();
       await purgeExpiredPhotos();
       saveLocal();
       renderAll();
@@ -593,9 +625,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       }
     }
 
-    // =========================================================
-    // DESHACER (10s)
-    // =========================================================
     function startUndoToast(label, payload) {
       clearInterval(undoInterval);
       undoPayload = payload;
@@ -627,9 +656,14 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       showToast('Acción deshecha');
     }
 
-    // =========================================================
-    // RENDERIZADO
-    // =========================================================
+    function getOverdueTasks() {
+      const today = getTodayISO();
+      return state.tasks
+        .filter(t => t.estado !== 'completada')
+        .filter(t => (t.fecha_programada || (t.creado_en ? t.creado_en.slice(0, 10) : today)).slice(0, 10) < today)
+        .sort((a, b) => String(a.fecha_programada || '').localeCompare(String(b.fecha_programada || '')));
+    }
+
     function applyLayoutMode() {
       const isPC = state.isManager && state.viewMode === 'pc';
       const headerInner = document.getElementById('header-inner');
@@ -664,7 +698,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
 
     function filterTasksByStatus(status) {
       const targetDate = state.selectedDate || getTodayISO();
-      let list = state.tasks.filter(t => {
+      const list = state.tasks.filter(t => {
         if (t.estado !== status) return false;
         if (status === 'completada' && state.completedFilter === 'todas') return true;
         const taskDate = (t.fecha_programada || (t.creado_en ? t.creado_en.slice(0, 10) : targetDate)).slice(0, 10);
@@ -759,9 +793,24 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
 
     function renderAll() {
       document.getElementById('current-date-label').textContent = formatDateHeading(state.selectedDate);
-      const dateInput = document.getElementById('view-date-dmy');
-      if (document.activeElement !== dateInput) {
-        dateInput.value = isoToDMY(state.selectedDate);
+      document.getElementById('view-date-label').textContent = isoToDMY(state.selectedDate);
+      document.getElementById('view-date-picker').value = state.selectedDate;
+
+      // Alerta tareas atrasadas
+      const overdue = getOverdueTasks();
+      const overdueBanner = document.getElementById('overdue-banner');
+      if (overdue.length) {
+        const oldestISO = (overdue[0].fecha_programada || getTodayISO()).slice(0, 10);
+        document.getElementById('overdue-text').textContent =
+          `${overdue.length} ${overdue.length === 1 ? 'tarea pendiente' : 'tareas pendientes'} de días anteriores (desde ${isoToDMY(oldestISO)})`;
+        overdueBanner.classList.remove('hidden');
+        overdueBanner.onclick = () => {
+          state.selectedDate = oldestISO;
+          state.activeTab = 'pendiente';
+          renderAll();
+        };
+      } else {
+        overdueBanner.classList.add('hidden');
       }
 
       document.getElementById('manager-bar').classList.toggle('hidden', !state.isManager);
@@ -827,19 +876,10 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       document.getElementById('kanban-completada').innerHTML = comp.length ? comp.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin completadas</p>`;
     }
 
-    // =========================================================
-    // MODALES Y ACCIONES
-    // =========================================================
     function employeeSelectHtml(id = 'emp-select') {
       const activos = state.employees.filter(e => e.activo !== false);
-      if (!activos.length) {
-        return `<p class="text-sm text-gray-500">Añade empleados desde Modo Encargado → Empleados.</p>`;
-      }
-      return `
-        <select id="${id}" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white">
-          ${activos.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('')}
-        </select>
-      `;
+      if (!activos.length) return `<p class="text-sm text-gray-500">Añade empleados desde Modo Encargado → Empleados.</p>`;
+      return `<select id="${id}" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white">${activos.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('')}</select>`;
     }
 
     window.openStartTask = (id) => {
@@ -847,11 +887,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       const activos = state.employees.filter(e => e.activo !== false);
       openModal('¿Quién empieza esta tarea?', `
         <div class="grid grid-cols-2 gap-2">
-          ${activos.map(e => `
-            <button onclick="confirmStartTask('${escapeHtml(e.nombre)}')" class="py-3 px-2 rounded-xl border border-gray-200 hover:border-[#c8102e] hover:bg-red-50 font-bold text-sm text-gray-800 active:scale-95 transition">
-              ${escapeHtml(e.nombre)}
-            </button>
-          `).join('')}
+          ${activos.map(e => `<button onclick="confirmStartTask('${escapeHtml(e.nombre)}')" class="py-3 px-2 rounded-xl border border-gray-200 hover:border-[#c8102e] hover:bg-red-50 font-bold text-sm text-gray-800 active:scale-95 transition">${escapeHtml(e.nombre)}</button>`).join('')}
         </div>
       `);
     };
@@ -887,9 +923,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         </form>
       `);
 
-      bindPhotoPicker('ct-foto', 'ct-preview-wrap', 'ct-preview-img', 'ct-clear-foto', (val) => {
-        photoData = val;
-      });
+      bindPhotoPicker('ct-foto', 'ct-preview-wrap', 'ct-preview-img', 'ct-clear-foto', (val) => { photoData = val; });
 
       document.getElementById('form-complete-task').onsubmit = async (e) => {
         e.preventDefault();
@@ -897,22 +931,11 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         const nombre = document.getElementById('ct-empleado').value;
         const prevTask = { ...task };
         const now = new Date().toISOString();
-        const updated = {
-          ...task,
-          estado: 'completada',
-          completado_por: nombre,
-          completado_en: now,
-          foto_url: photoData || ''
-        };
+        const updated = { ...task, estado: 'completada', completado_por: nombre, completado_en: now, foto_url: photoData || '' };
         const hist = {
-          id: uid('hist'),
-          tarea_id: task.id,
-          titulo: task.titulo,
-          empleado: nombre,
-          urgente: !!task.urgente,
-          registrada_por_empleado: !!task.registrada_por_empleado,
-          nota: task.nota || '',
-          completado_en: now
+          id: uid('hist'), tarea_id: task.id, titulo: task.titulo, empleado: nombre,
+          urgente: !!task.urgente, registrada_por_empleado: !!task.registrada_por_empleado,
+          nota: task.nota || '', completado_en: now
         };
         closeModal();
         await dbUpsertTask(updated);
@@ -958,9 +981,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         </form>
       `);
 
-      bindPhotoPicker('ft-foto', 'ft-preview-wrap', 'ft-preview-img', 'ft-clear-foto', (val) => {
-        photoData = val;
-      });
+      bindPhotoPicker('ft-foto', 'ft-preview-wrap', 'ft-preview-img', 'ft-clear-foto', (val) => { photoData = val; });
 
       document.getElementById('form-free-task').onsubmit = async (e) => {
         e.preventDefault();
@@ -969,29 +990,13 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         const now = new Date().toISOString();
         const todayISO = getTodayISO();
         const task = {
-          id: uid('task'),
-          titulo,
-          urgente: false,
-          diaria: false,
-          estado: 'completada',
-          fecha_programada: todayISO,
-          asignado_a: '',
-          completado_por: empleado,
-          completado_en: now,
-          nota: '',
-          foto_url: photoData || '',
-          registrada_por_empleado: true,
-          creado_en: now
+          id: uid('task'), titulo, urgente: false, diaria: false, estado: 'completada',
+          fecha_programada: todayISO, asignado_a: '', completado_por: empleado,
+          completado_en: now, nota: '', foto_url: photoData || '', registrada_por_empleado: true, creado_en: now
         };
         const hist = {
-          id: uid('hist'),
-          tarea_id: task.id,
-          titulo,
-          empleado,
-          urgente: false,
-          registrada_por_empleado: true,
-          nota: '',
-          completado_en: now
+          id: uid('hist'), tarea_id: task.id, titulo, empleado, urgente: false,
+          registrada_por_empleado: true, nota: '', completado_en: now
         };
         closeModal();
         await dbUpsertTask(task);
@@ -1013,8 +1018,12 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
             <input id="tk-titulo" required value="${existing ? escapeHtml(existing.titulo) : ''}" placeholder="Ej: Reponer fruta de temporada" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-600 mb-1">Fecha programada (DD/MM/AAAA)</label>
-            <input id="tk-fecha-dmy" type="text" inputmode="numeric" maxlength="10" required value="${isoToDMY(defaultISO)}" placeholder="DD/MM/AAAA" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+            <label class="block text-xs font-bold text-gray-600 mb-1">Fecha programada (toca para abrir calendario)</label>
+            <div class="date-picker-shell w-full px-3 py-2.5 rounded-xl border-2 border-[#c8102e] bg-red-50/40 flex items-center justify-between text-sm font-extrabold text-gray-900">
+              <span id="tk-fecha-label">${isoToDMY(defaultISO)}</span>
+              <span>📅</span>
+              <input id="tk-fecha-picker" type="date" required value="${escapeHtml(defaultISO)}" />
+            </div>
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Nota (opcional)</label>
@@ -1032,26 +1041,18 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         </form>
       `);
 
-      const dateField = document.getElementById('tk-fecha-dmy');
-      formatDateInputMask(dateField);
+      const picker = document.getElementById('tk-fecha-picker');
+      const label = document.getElementById('tk-fecha-label');
+      picker.onchange = () => {
+        if (picker.value) label.textContent = isoToDMY(picker.value);
+      };
 
       document.getElementById('form-task').onsubmit = async (e) => {
         e.preventDefault();
-        const isoDate = dmyToISO(dateField.value);
-        if (!isoDate) {
-          showToast('Introduce una fecha válida (DD/MM/AAAA)');
-          dateField.focus();
-          return;
-        }
+        const isoDate = picker.value || getTodayISO();
         const task = existing ? { ...existing } : {
-          id: uid('task'),
-          estado: 'pendiente',
-          asignado_a: '',
-          completado_por: '',
-          completado_en: null,
-          foto_url: '',
-          registrada_por_empleado: false,
-          creado_en: new Date().toISOString()
+          id: uid('task'), estado: 'pendiente', asignado_a: '', completado_por: '',
+          completado_en: null, foto_url: '', registrada_por_empleado: false, creado_en: new Date().toISOString()
         };
         task.titulo = document.getElementById('tk-titulo').value.trim();
         task.fecha_programada = isoDate;
@@ -1063,6 +1064,46 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
         showToast(existing ? 'Tarea actualizada' : `Tarea creada para el ${isoToDMY(isoDate)}`);
       };
     };
+
+    async function loadDailyTasksForSelectedDate() {
+      const targetDate = state.selectedDate || getTodayISO();
+      const templates = new Map();
+      state.tasks.forEach(t => {
+        if (t.diaria && !templates.has(t.titulo)) {
+          templates.set(t.titulo, t);
+        }
+      });
+      if (!templates.size) {
+        showToast('No hay tareas marcadas como Diaria');
+        return;
+      }
+      const existingTitles = new Set(
+        state.tasks
+          .filter(t => (t.fecha_programada || '').slice(0, 10) === targetDate)
+          .map(t => t.titulo)
+      );
+      let added = 0;
+      for (const [, tpl] of templates) {
+        if (existingTitles.has(tpl.titulo)) continue;
+        await dbUpsertTask({
+          id: uid('task'),
+          titulo: tpl.titulo,
+          urgente: !!tpl.urgente,
+          diaria: true,
+          estado: 'pendiente',
+          fecha_programada: targetDate,
+          asignado_a: '',
+          completado_por: '',
+          completado_en: null,
+          nota: tpl.nota || '',
+          foto_url: '',
+          registrada_por_empleado: false,
+          creado_en: new Date().toISOString()
+        });
+        added++;
+      }
+      showToast(added ? `Cargadas ${added} tareas diarias para ${isoToDMY(targetDate)}` : 'Ya estaban cargadas todas las diarias');
+    }
 
     function openPinModal() {
       openModal('Acceso Encargado', `
@@ -1097,19 +1138,16 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
           </div>
         </form>
       `);
-      document.getElementById('form-aviso').onsubmit = (e) => {
+      document.getElementById('form-aviso').onsubmit = async (e) => {
         e.preventDefault();
-        state.avisoDia = document.getElementById('aviso-input').value.trim();
-        saveLocal();
+        const val = document.getElementById('aviso-input').value;
         closeModal();
-        renderAll();
+        await saveAviso(val);
         showToast('Aviso guardado');
       };
-      document.getElementById('btn-clear-aviso').onclick = () => {
-        state.avisoDia = '';
-        saveLocal();
+      document.getElementById('btn-clear-aviso').onclick = async () => {
         closeModal();
-        renderAll();
+        await saveAviso('');
         showToast('Aviso borrado');
       };
     }
@@ -1146,9 +1184,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
 
     function openRankingModal() {
       const counts = {};
-      state.history.forEach(h => {
-        counts[h.empleado] = (counts[h.empleado] || 0) + 1;
-      });
+      state.history.forEach(h => { counts[h.empleado] = (counts[h.empleado] || 0) + 1; });
       const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
       openModal('Ranking de Tareas', sorted.length
         ? `<div class="space-y-2">${sorted.map(([name, total], i) => `
@@ -1254,9 +1290,6 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       };
     }
 
-    // =========================================================
-    // EVENTOS INICIALES
-    // =========================================================
     document.getElementById('modal-close').onclick = closeModal;
     document.getElementById('modal-overlay').onclick = (e) => { if (e.target.id === 'modal-overlay') closeModal(); };
 
@@ -1278,6 +1311,7 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
     };
 
     document.getElementById('btn-new-task').onclick = () => openTaskForm();
+    document.getElementById('btn-load-daily').onclick = loadDailyTasksForSelectedDate;
     document.getElementById('btn-aviso').onclick = openAvisoModal;
     document.getElementById('btn-edit-aviso-inline').onclick = openAvisoModal;
     document.getElementById('btn-employees').onclick = openEmployeesModal;
@@ -1293,18 +1327,11 @@ create policy "historial_all" on public.historial_tareas for all to anon, authen
       renderAll();
     };
 
-    // Controles de fecha DD/MM/AAAA
-    const viewDateDMY = document.getElementById('view-date-dmy');
-    formatDateInputMask(viewDateDMY);
-    viewDateDMY.addEventListener('change', () => {
-      const iso = dmyToISO(viewDateDMY.value);
-      if (!iso) {
-        showToast('Usa formato DD/MM/AAAA');
-        viewDateDMY.value = isoToDMY(state.selectedDate);
-        return;
+    document.getElementById('view-date-picker').addEventListener('change', (e) => {
+      if (e.target.value) {
+        state.selectedDate = e.target.value;
+        renderAll();
       }
-      state.selectedDate = iso;
-      renderAll();
     });
     document.getElementById('btn-prev-day').onclick = () => {
       state.selectedDate = shiftISO(state.selectedDate, -1);
