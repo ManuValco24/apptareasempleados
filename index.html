@@ -250,6 +250,7 @@ alter table public.historial_tareas disable row level security;`;
     // =========================================================
     const STORAGE_KEY = 'suma_tareas_app_v2';
     let supabaseClient = null;
+    let supabaseClientKey = '';
     let realtimeChannel = null;
     let undoInterval = null;
     let undoPayload = null;
@@ -355,6 +356,8 @@ alter table public.historial_tareas disable row level security;`;
       }
       const savedView = localStorage.getItem('suma_view_mode');
       state.viewMode = savedView === 'pc' ? 'pc' : 'mobile';
+      // Sesión persistente de encargado
+      state.isManager = localStorage.getItem('suma_is_manager') === 'true';
     }
 
     function saveLocal() {
@@ -396,7 +399,11 @@ alter table public.historial_tareas disable row level security;`;
           supabaseClient.removeChannel(realtimeChannel);
           realtimeChannel = null;
         }
-        supabaseClient = window.supabase.createClient(url, key);
+        const sig = `${url}|${key}`;
+        if (!supabaseClient || supabaseClientKey !== sig) {
+          supabaseClient = window.supabase.createClient(url, key);
+          supabaseClientKey = sig;
+        }
 
         const [empRes, taskRes, histRes] = await Promise.all([
           supabaseClient.from('empleados').select('*').order('nombre'),
@@ -920,6 +927,7 @@ alter table public.historial_tareas disable row level security;`;
         const val = document.getElementById('pin-input').value.trim();
         if (val === String(state.config.pin)) {
           state.isManager = true;
+          localStorage.setItem('suma_is_manager', 'true');
           closeModal();
           renderAll();
           showToast('Modo Encargado activado');
@@ -1084,6 +1092,7 @@ alter table public.historial_tareas disable row level security;`;
         saveLocal();
         if (realtimeChannel && supabaseClient) supabaseClient.removeChannel(realtimeChannel);
         supabaseClient = null;
+        supabaseClientKey = '';
         updateConnBadge(false, 'Modo Local');
         showToast('Desconectado (Modo Local)');
       };
@@ -1101,6 +1110,7 @@ alter table public.historial_tareas disable row level security;`;
     document.getElementById('btn-encargado').onclick = () => {
       if (state.isManager) {
         state.isManager = false;
+        localStorage.removeItem('suma_is_manager');
         renderAll();
         showToast('Modo Encargado cerrado');
       } else {
@@ -1109,6 +1119,7 @@ alter table public.historial_tareas disable row level security;`;
     };
     document.getElementById('btn-logout-manager').onclick = () => {
       state.isManager = false;
+      localStorage.removeItem('suma_is_manager');
       renderAll();
       showToast('Saliste del Modo Encargado');
     };
