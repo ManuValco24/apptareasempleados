@@ -133,7 +133,7 @@
 
   </main>
 
-  <!-- BOTÓN FLOTANTE PARA EMPLEADOS (Registrar tarea hecha libremente) -->
+  <!-- BOTÓN FLOTANTE PARA EMPLEADOS -->
   <button id="btn-free-task" class="fixed bottom-5 right-5 z-20 bg-[#c8102e] hover:bg-[#a80d26] active:scale-95 text-white font-bold px-4 py-3 rounded-full shadow-lg flex items-center gap-2 text-sm">
     <span class="text-lg leading-none">+</span>
     <span>Registrar tarea hecha</span>
@@ -160,9 +160,6 @@
   </div>
 
   <script>
-    // =========================================================
-    // CONFIGURACIÓN POR DEFECTO (Incrustada)
-    // =========================================================
     const DEFAULT_CONFIG = {
       supabaseUrl: 'https://kttaejrcuwqfxzjzywxh.supabase.co',
       supabaseKey: 'sb_publishable_A5ESDS-67Jp3CjEeyPEYjA_q4CFa5lX',
@@ -179,7 +176,6 @@
       {
         id: 'task-1',
         titulo: 'Reponer cámara de lácteos y yogures',
-        seccion: 'Frío',
         urgente: true,
         diaria: true,
         estado: 'pendiente',
@@ -187,20 +183,7 @@
         completado_por: '',
         completado_en: null,
         nota: 'Priorizar caducidades próximas',
-        registrada_por_empleado: false,
-        creado_en: new Date().toISOString()
-      },
-      {
-        id: 'task-2',
-        titulo: 'Revisar precios y cartelería en panadería',
-        seccion: 'Panadería',
-        urgente: false,
-        diaria: true,
-        estado: 'pendiente',
-        asignado_a: '',
-        completado_por: '',
-        completado_en: null,
-        nota: '',
+        foto_url: '',
         registrada_por_empleado: false,
         creado_en: new Date().toISOString()
       }
@@ -217,7 +200,6 @@ create table if not exists public.empleados (
 create table if not exists public.tareas (
   id text primary key,
   titulo text not null,
-  seccion text default 'General',
   urgente boolean default false,
   diaria boolean default false,
   estado text default 'pendiente',
@@ -245,15 +227,13 @@ alter table public.empleados disable row level security;
 alter table public.tareas disable row level security;
 alter table public.historial_tareas disable row level security;`;
 
-    // =========================================================
-    // ESTADO GLOBAL
-    // =========================================================
     const STORAGE_KEY = 'suma_tareas_app_v2';
     let supabaseClient = null;
     let supabaseClientKey = '';
     let realtimeChannel = null;
     let undoInterval = null;
     let undoPayload = null;
+    let pendingTaskId = null;
 
     const state = {
       config: { ...DEFAULT_CONFIG },
@@ -264,13 +244,10 @@ alter table public.historial_tareas disable row level security;`;
       activeTab: 'pendiente',
       completedFilter: 'hoy',
       isManager: false,
-      viewMode: 'mobile', // 'mobile' | 'pc'
+      viewMode: 'mobile',
       connected: false
     };
 
-    // =========================================================
-    // UTILIDADES
-    // =========================================================
     const uid = (prefix = 'id') => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     function formatTodayLabel() {
@@ -311,9 +288,6 @@ alter table public.historial_tareas disable row level security;`;
       el._t = setTimeout(() => el.classList.add('hidden'), ms);
     }
 
-    // =========================================================
-    // MODAL
-    // =========================================================
     function openModal(title, html) {
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = html;
@@ -325,9 +299,64 @@ alter table public.historial_tareas disable row level security;`;
       document.getElementById('modal-body').innerHTML = '';
     }
 
-    // =========================================================
-    // ALMACENAMIENTO LOCAL
-    // =========================================================
+    // Compresión ligera de imagen a JPEG para que quepa bien
+    function compressImageFile(file, maxSide = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > height && width > maxSide) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else if (height > maxSide) {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function bindPhotoPicker(inputId, previewWrapId, previewImgId, clearBtnId, onChange) {
+      const input = document.getElementById(inputId);
+      const wrap = document.getElementById(previewWrapId);
+      const img = document.getElementById(previewImgId);
+      const clearBtn = document.getElementById(clearBtnId);
+
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressImageFile(file);
+          onChange(dataUrl);
+          img.src = dataUrl;
+          wrap.classList.remove('hidden');
+        } catch {
+          showToast('No se pudo cargar la imagen');
+        }
+      };
+
+      clearBtn.onclick = () => {
+        input.value = '';
+        onChange('');
+        img.src = '';
+        wrap.classList.add('hidden');
+      };
+    }
+
     function loadLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -346,17 +375,13 @@ alter table public.historial_tareas disable row level security;`;
           state.config = { ...DEFAULT_CONFIG };
           state.employees = [...DEFAULT_EMPLOYEES];
           state.tasks = [...DEFAULT_TASKS];
-          state.history = [];
-          state.avisoDia = '';
         }
-      } catch (e) {
+      } catch {
         state.config = { ...DEFAULT_CONFIG };
         state.employees = [...DEFAULT_EMPLOYEES];
         state.tasks = [...DEFAULT_TASKS];
       }
-      const savedView = localStorage.getItem('suma_view_mode');
-      state.viewMode = savedView === 'pc' ? 'pc' : 'mobile';
-      // Sesión persistente de encargado
+      state.viewMode = localStorage.getItem('suma_view_mode') === 'pc' ? 'pc' : 'mobile';
       state.isManager = localStorage.getItem('suma_is_manager') === 'true';
     }
 
@@ -370,20 +395,14 @@ alter table public.historial_tareas disable row level security;`;
       }));
     }
 
-    // =========================================================
-    // SUPABASE
-    // =========================================================
     function updateConnBadge(connected, label) {
       state.connected = connected;
       const dot = document.getElementById('conn-dot');
       const text = document.getElementById('conn-text');
-      if (connected) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-300 inline-block';
-        text.textContent = label || 'Supabase en vivo';
-      } else {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300 inline-block';
-        text.textContent = label || 'Modo Local';
-      }
+      dot.className = connected
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-300 inline-block'
+        : 'w-2.5 h-2.5 rounded-full bg-amber-300 inline-block';
+      text.textContent = label || (connected ? 'Supabase en vivo' : 'Modo Local');
     }
 
     async function connectSupabase() {
@@ -412,7 +431,6 @@ alter table public.historial_tareas disable row level security;`;
         ]);
 
         if (empRes.error || taskRes.error || histRes.error) {
-          console.error('Supabase error:', empRes.error || taskRes.error || histRes.error);
           updateConnBadge(false, 'Modo Local');
           showToast('No se pudo conectar a Supabase; usando modo local', 3500);
           return false;
@@ -426,8 +444,7 @@ alter table public.historial_tareas disable row level security;`;
         subscribeRealtime();
         renderAll();
         return true;
-      } catch (err) {
-        console.error('Supabase exception:', err);
+      } catch {
         updateConnBadge(false, 'Modo Local');
         showToast('Error al conectar a Supabase; usando modo local', 3500);
         return false;
@@ -459,13 +476,15 @@ alter table public.historial_tareas disable row level security;`;
     }
 
     async function dbUpsertTask(task) {
-      const idx = state.tasks.findIndex(t => t.id === task.id);
-      if (idx >= 0) state.tasks[idx] = task; else state.tasks.unshift(task);
+      const payload = { ...task };
+      delete payload.seccion;
+      const idx = state.tasks.findIndex(t => t.id === payload.id);
+      if (idx >= 0) state.tasks[idx] = payload; else state.tasks.unshift(payload);
       saveLocal();
       renderAll();
       if (state.connected && supabaseClient) {
-        const { error } = await supabaseClient.from('tareas').upsert(task);
-        if (error) showToast('Error guardando tarea en nube');
+        const { error } = await supabaseClient.from('tareas').upsert(payload);
+        if (error) showToast('Error guardando tarea en nube (revisa tamaño de foto)');
       }
     }
 
@@ -514,9 +533,6 @@ alter table public.historial_tareas disable row level security;`;
       }
     }
 
-    // =========================================================
-    // DESHACER (10 segundos)
-    // =========================================================
     function startUndoToast(label, payload) {
       clearInterval(undoInterval);
       undoPayload = payload;
@@ -548,9 +564,6 @@ alter table public.historial_tareas disable row level security;`;
       showToast('Acción deshecha');
     }
 
-    // =========================================================
-    // RENDERIZADO
-    // =========================================================
     function applyLayoutMode() {
       const isPC = state.isManager && state.viewMode === 'pc';
       const headerInner = document.getElementById('header-inner');
@@ -589,23 +602,38 @@ alter table public.historial_tareas disable row level security;`;
         list = list.filter(t => isToday(t.completado_en));
       }
       return list.sort((a, b) => {
-        if (status !== 'completada') {
-          if (!!a.urgente !== !!b.urgente) return a.urgente ? -1 : 1;
+        if (status !== 'completada' && !!a.urgente !== !!b.urgente) {
+          return a.urgente ? -1 : 1;
         }
         return new Date(b.completado_en || b.creado_en || 0) - new Date(a.completado_en || a.creado_en || 0);
       });
     }
 
+    window.viewPhotoModal = (src) => {
+      openModal('Foto de la tarea', `
+        <img src="${src}" alt="Foto tarea" class="w-full rounded-xl object-contain max-h-[70vh] bg-gray-100" />
+      `);
+    };
+
     function renderTaskCard(task) {
       const isDone = task.estado === 'completada';
       const isProc = task.estado === 'en_proceso';
-      const borderClass = task.urgente && !isDone ? 'border-red-300 bg-red-50/40' : isDone ? 'border-emerald-200 bg-emerald-50/30' : 'border-gray-200 bg-white';
+      const borderClass = task.urgente && !isDone
+        ? 'border-red-300 bg-red-50/40'
+        : isDone
+          ? 'border-emerald-200 bg-emerald-50/30'
+          : 'border-gray-200 bg-white';
 
       const badges = [];
       if (task.urgente) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#c8102e] text-white">URGENTE</span>');
       if (task.diaria) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">DIARIA</span>');
-      if (task.seccion) badges.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">${escapeHtml(task.seccion)}</span>`);
       if (task.registrada_por_empleado) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">EXTRA</span>');
+
+      const photoHtml = task.foto_url
+        ? `<button type="button" onclick="viewPhotoModal('${escapeHtml(task.foto_url)}')" class="mt-2 block w-full text-left">
+             <img src="${escapeHtml(task.foto_url)}" alt="Adjunto" class="w-full h-36 object-cover rounded-xl border border-gray-200" />
+           </button>`
+        : '';
 
       let meta = '';
       if (isProc && task.asignado_a) {
@@ -641,10 +669,11 @@ alter table public.historial_tareas disable row level security;`;
       return `
         <article class="rounded-2xl border ${borderClass} p-3.5 shadow-sm">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap gap-1 mb-1.5">${badges.join('')}</div>
+            <div class="min-w-0 flex-1">
+              ${badges.length ? `<div class="flex flex-wrap gap-1 mb-1.5">${badges.join('')}</div>` : ''}
               <h3 class="font-bold text-sm text-gray-900 leading-snug ${isDone ? 'line-through text-gray-500' : ''}">${escapeHtml(task.titulo)}</h3>
               ${task.nota ? `<p class="text-xs text-gray-600 mt-1 whitespace-pre-line">${escapeHtml(task.nota)}</p>` : ''}
+              ${photoHtml}
               ${meta}
             </div>
             ${managerControls}
@@ -657,13 +686,11 @@ alter table public.historial_tareas disable row level security;`;
     function renderAll() {
       document.getElementById('current-date-label').textContent = formatTodayLabel();
 
-      // Estado encargado
       document.getElementById('manager-bar').classList.toggle('hidden', !state.isManager);
       document.getElementById('encargado-icon').textContent = state.isManager ? '🔓' : '🔒';
       document.getElementById('encargado-label').textContent = state.isManager ? 'Encargado ON' : 'Encargado';
       document.getElementById('btn-edit-aviso-inline').classList.toggle('hidden', !state.isManager);
 
-      // Aviso del día
       const banner = document.getElementById('aviso-banner');
       if (state.avisoDia && state.avisoDia.trim()) {
         document.getElementById('aviso-text').textContent = state.avisoDia;
@@ -672,7 +699,6 @@ alter table public.historial_tareas disable row level security;`;
         banner.classList.add('hidden');
       }
 
-      // Contadores
       const pend = filterTasksByStatus('pendiente');
       const proc = filterTasksByStatus('en_proceso');
       const comp = filterTasksByStatus('completada');
@@ -684,7 +710,6 @@ alter table public.historial_tareas disable row level security;`;
       document.getElementById('kcount-en_proceso').textContent = proc.length;
       document.getElementById('kcount-completada').textContent = comp.length;
 
-      // Estilos pestañas
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const active = btn.dataset.tab === state.activeTab;
         btn.classList.toggle('border-[#c8102e]', active);
@@ -699,7 +724,6 @@ alter table public.historial_tareas disable row level security;`;
         }
       });
 
-      // Filtros completadas
       document.querySelectorAll('.cfilter-btn').forEach(btn => {
         const active = btn.dataset.cfilter === state.completedFilter;
         btn.className = active
@@ -715,43 +739,40 @@ alter table public.historial_tareas disable row level security;`;
 
       applyLayoutMode();
 
-      // Lista móvil
       const currentList = state.activeTab === 'pendiente' ? pend : state.activeTab === 'en_proceso' ? proc : comp;
-      const mobileEl = document.getElementById('task-list-mobile');
-      mobileEl.innerHTML = currentList.length
+      document.getElementById('task-list-mobile').innerHTML = currentList.length
         ? currentList.map(renderTaskCard).join('')
         : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 font-medium">No hay tareas aquí todavía.</div>`;
 
-      // Kanban PC
       document.getElementById('kanban-pendiente').innerHTML = pend.length ? pend.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin pendientes</p>`;
       document.getElementById('kanban-en_proceso').innerHTML = proc.length ? proc.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin tareas en curso</p>`;
       document.getElementById('kanban-completada').innerHTML = comp.length ? comp.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin completadas</p>`;
     }
 
-    // =========================================================
-    // ACCIONES DE TAREAS
-    // =========================================================
-    function employeeButtonsHtml(actionPrefix) {
+    function employeeSelectHtml(id = 'emp-select') {
       const activos = state.employees.filter(e => e.activo !== false);
       if (!activos.length) {
         return `<p class="text-sm text-gray-500">Añade empleados desde Modo Encargado → Empleados.</p>`;
       }
       return `
+        <select id="${id}" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white">
+          ${activos.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('')}
+        </select>
+      `;
+    }
+
+    window.openStartTask = (id) => {
+      pendingTaskId = id;
+      const activos = state.employees.filter(e => e.activo !== false);
+      openModal('¿Quién empieza esta tarea?', `
         <div class="grid grid-cols-2 gap-2">
           ${activos.map(e => `
-            <button onclick="${actionPrefix}('${escapeHtml(e.nombre)}')" class="py-3 px-2 rounded-xl border border-gray-200 hover:border-[#c8102e] hover:bg-red-50 font-bold text-sm text-gray-800 active:scale-95 transition">
+            <button onclick="confirmStartTask('${escapeHtml(e.nombre)}')" class="py-3 px-2 rounded-xl border border-gray-200 hover:border-[#c8102e] hover:bg-red-50 font-bold text-sm text-gray-800 active:scale-95 transition">
               ${escapeHtml(e.nombre)}
             </button>
           `).join('')}
         </div>
-      `;
-    }
-
-    let pendingTaskId = null;
-
-    window.openStartTask = (id) => {
-      pendingTaskId = id;
-      openModal('¿Quién empieza esta tarea?', employeeButtonsHtml('confirmStartTask'));
+      `);
     };
 
     window.confirmStartTask = async (nombre) => {
@@ -764,29 +785,59 @@ alter table public.historial_tareas disable row level security;`;
 
     window.openCompleteTask = (id) => {
       pendingTaskId = id;
-      openModal('¿Quién completó la tarea?', employeeButtonsHtml('confirmCompleteTask'));
-    };
+      const task = state.tasks.find(t => t.id === id);
+      let photoData = task?.foto_url || '';
 
-    window.confirmCompleteTask = async (nombre) => {
-      const task = state.tasks.find(t => t.id === pendingTaskId);
-      closeModal();
-      if (!task) return;
-      const prevTask = { ...task };
-      const now = new Date().toISOString();
-      const updated = { ...task, estado: 'completada', completado_por: nombre, completado_en: now };
-      const hist = {
-        id: uid('hist'),
-        tarea_id: task.id,
-        titulo: task.titulo,
-        empleado: nombre,
-        urgente: !!task.urgente,
-        registrada_por_empleado: !!task.registrada_por_empleado,
-        nota: task.nota || '',
-        completado_en: now
+      openModal('Completar tarea', `
+        <form id="form-complete-task" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Empleado</label>
+            ${employeeSelectHtml('ct-empleado')}
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Foto de la tarea (opcional)</label>
+            <input id="ct-foto" type="file" accept="image/*" capture="environment" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-bold file:bg-red-50 file:text-[#c8102e]" />
+          </div>
+          <div id="ct-preview-wrap" class="${photoData ? '' : 'hidden'} relative">
+            <img id="ct-preview-img" src="${escapeHtml(photoData)}" class="w-full h-40 object-cover rounded-xl border border-gray-200" />
+            <button type="button" id="ct-clear-foto" class="mt-1.5 text-xs font-bold text-red-600">Quitar foto</button>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Marcar como completada</button>
+        </form>
+      `);
+
+      bindPhotoPicker('ct-foto', 'ct-preview-wrap', 'ct-preview-img', 'ct-clear-foto', (val) => {
+        photoData = val;
+      });
+
+      document.getElementById('form-complete-task').onsubmit = async (e) => {
+        e.preventDefault();
+        if (!task) return;
+        const nombre = document.getElementById('ct-empleado').value;
+        const prevTask = { ...task };
+        const now = new Date().toISOString();
+        const updated = {
+          ...task,
+          estado: 'completada',
+          completado_por: nombre,
+          completado_en: now,
+          foto_url: photoData || ''
+        };
+        const hist = {
+          id: uid('hist'),
+          tarea_id: task.id,
+          titulo: task.titulo,
+          empleado: nombre,
+          urgente: !!task.urgente,
+          registrada_por_empleado: !!task.registrada_por_empleado,
+          nota: task.nota || '',
+          completado_en: now
+        };
+        closeModal();
+        await dbUpsertTask(updated);
+        await dbInsertHistory(hist);
+        startUndoToast(`Completada por ${nombre}`, { prevTask, historyId: hist.id });
       };
-      await dbUpsertTask(updated);
-      await dbInsertHistory(hist);
-      startUndoToast(`Completada por ${nombre}`, { prevTask, historyId: hist.id });
     };
 
     window.reopenTask = async (id) => {
@@ -802,9 +853,8 @@ alter table public.historial_tareas disable row level security;`;
       showToast('Tarea eliminada');
     };
 
-    // Registrar tarea libre por empleado
     function openFreeTaskModal() {
-      const activos = state.employees.filter(e => e.activo !== false);
+      let photoData = '';
       openModal('Registrar tarea hecha', `
         <form id="form-free-task" class="space-y-3">
           <div>
@@ -812,28 +862,33 @@ alter table public.historial_tareas disable row level security;`;
             <input id="ft-titulo" required placeholder="Ej: Limpiar pasillo de congelados" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-600 mb-1">Sección</label>
-            <input id="ft-seccion" value="General" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+            <label class="block text-xs font-bold text-gray-600 mb-1">Empleado</label>
+            ${employeeSelectHtml('ft-empleado')}
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-600 mb-1">Empleado</label>
-            <select id="ft-empleado" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white">
-              ${activos.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('')}
-            </select>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Foto de la tarea (opcional)</label>
+            <input id="ft-foto" type="file" accept="image/*" capture="environment" class="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:font-bold file:bg-red-50 file:text-[#c8102e]" />
+          </div>
+          <div id="ft-preview-wrap" class="hidden">
+            <img id="ft-preview-img" src="" class="w-full h-40 object-cover rounded-xl border border-gray-200" />
+            <button type="button" id="ft-clear-foto" class="mt-1.5 text-xs font-bold text-red-600">Quitar foto</button>
           </div>
           <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Guardar como completada</button>
         </form>
       `);
+
+      bindPhotoPicker('ft-foto', 'ft-preview-wrap', 'ft-preview-img', 'ft-clear-foto', (val) => {
+        photoData = val;
+      });
+
       document.getElementById('form-free-task').onsubmit = async (e) => {
         e.preventDefault();
         const titulo = document.getElementById('ft-titulo').value.trim();
-        const seccion = document.getElementById('ft-seccion').value.trim() || 'General';
         const empleado = document.getElementById('ft-empleado').value;
         const now = new Date().toISOString();
         const task = {
           id: uid('task'),
           titulo,
-          seccion,
           urgente: false,
           diaria: false,
           estado: 'completada',
@@ -841,6 +896,7 @@ alter table public.historial_tareas disable row level security;`;
           completado_por: empleado,
           completado_en: now,
           nota: '',
+          foto_url: photoData || '',
           registrada_por_empleado: true,
           creado_en: now
         };
@@ -861,7 +917,6 @@ alter table public.historial_tareas disable row level security;`;
       };
     }
 
-    // Crear / Editar tarea (Encargado)
     window.openTaskForm = (id = null) => {
       const existing = id ? state.tasks.find(t => t.id === id) : null;
       openModal(existing ? 'Editar tarea' : 'Nueva tarea', `
@@ -869,10 +924,6 @@ alter table public.historial_tareas disable row level security;`;
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Título</label>
             <input id="tk-titulo" required value="${existing ? escapeHtml(existing.titulo) : ''}" placeholder="Ej: Reponer fruta de temporada" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-gray-600 mb-1">Sección</label>
-            <input id="tk-seccion" value="${existing ? escapeHtml(existing.seccion) : 'General'}" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Nota (opcional)</label>
@@ -897,11 +948,11 @@ alter table public.historial_tareas disable row level security;`;
           asignado_a: '',
           completado_por: '',
           completado_en: null,
+          foto_url: '',
           registrada_por_empleado: false,
           creado_en: new Date().toISOString()
         };
         task.titulo = document.getElementById('tk-titulo').value.trim();
-        task.seccion = document.getElementById('tk-seccion').value.trim() || 'General';
         task.nota = document.getElementById('tk-nota').value.trim();
         task.urgente = document.getElementById('tk-urgente').checked;
         task.diaria = document.getElementById('tk-diaria').checked;
@@ -911,13 +962,10 @@ alter table public.historial_tareas disable row level security;`;
       };
     };
 
-    // =========================================================
-    // PANELES DE ENCARGADO
-    // =========================================================
     function openPinModal() {
       openModal('Acceso Encargado', `
         <form id="form-pin" class="space-y-3">
-          <p class="text-sm text-gray-600">Introduce el PIN de 4 dígitos para activar las funciones de encargado.</p>
+          <p class="text-sm text-gray-600">Introduce el PIN para activar las funciones de encargado.</p>
           <input id="pin-input" type="password" inputmode="numeric" maxlength="6" autofocus placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-black py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
           <button type="submit" class="w-full py-3 rounded-xl bg-[#c8102e] text-white font-extrabold text-sm">Entrar</button>
         </form>
@@ -965,7 +1013,7 @@ alter table public.historial_tareas disable row level security;`;
     }
 
     function openEmployeesModal() {
-      const renderList = () => state.employees.map(e => `
+      const listHtml = state.employees.map(e => `
         <div class="flex items-center justify-between py-2 border-b border-gray-100">
           <span class="font-bold text-sm">${escapeHtml(e.nombre)}</span>
           <button onclick="removeEmployee('${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Borrar</button>
@@ -977,7 +1025,7 @@ alter table public.historial_tareas disable row level security;`;
           <input id="emp-name" required placeholder="Nombre del empleado" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-sm" />
           <button type="submit" class="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold text-sm">Añadir</button>
         </form>
-        <div id="emp-list">${renderList() || '<p class="text-sm text-gray-500">Sin empleados</p>'}</div>
+        <div>${listHtml || '<p class="text-sm text-gray-500">Sin empleados</p>'}</div>
       `);
 
       document.getElementById('form-emp').onsubmit = async (e) => {
@@ -1015,14 +1063,14 @@ alter table public.historial_tareas disable row level security;`;
       const pend = state.tasks.filter(t => t.estado !== 'completada');
       let txt = `📋 *PARTE DIARIO SUMA - ${formatTodayLabel()}*\n\n`;
       txt += `✅ *Completadas hoy (${hoy.length}):*\n`;
-      txt += hoy.length ? hoy.map(t => `• ${t.titulo} (${t.completado_por || 'Empleado'})`).join('\n') : '• Ninguna todavía';
+      txt += hoy.length ? hoy.map(t => `• ${t.titulo} (${t.completado_por || 'Empleado'})${t.foto_url ? ' 📷' : ''}`).join('\n') : '• Ninguna todavía';
       txt += `\n\n⏳ *Pendientes / En proceso (${pend.length}):*\n`;
       txt += pend.length ? pend.map(t => `• ${t.urgente ? '🔴 ' : ''}${t.titulo}`).join('\n') : '• ¡Todo hecho!';
       if (state.avisoDia) txt += `\n\n📢 *Aviso:* ${state.avisoDia}`;
 
       const waUrl = `https://wa.me/?text=${encodeURIComponent(txt)}`;
       openModal('Parte Diario por WhatsApp', `
-        <textarea id="wa-preview" rows="9" readonly class="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 text-xs font-mono mb-3">${escapeHtml(txt)}</textarea>
+        <textarea rows="9" readonly class="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 text-xs font-mono mb-3">${escapeHtml(txt)}</textarea>
         <div class="flex gap-2">
           <a href="${waUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Enviar por WhatsApp</a>
           <button id="btn-copy-wa" class="px-4 py-2.5 rounded-xl bg-gray-900 text-white font-bold text-sm">Copiar</button>
@@ -1102,9 +1150,6 @@ alter table public.historial_tareas disable row level security;`;
       };
     }
 
-    // =========================================================
-    // EVENTOS INICIALES
-    // =========================================================
     document.getElementById('modal-close').onclick = closeModal;
     document.getElementById('modal-overlay').onclick = (e) => { if (e.target.id === 'modal-overlay') closeModal(); };
     document.getElementById('btn-encargado').onclick = () => {
@@ -1153,7 +1198,6 @@ alter table public.historial_tareas disable row level security;`;
       };
     });
 
-    // Arranque
     loadLocal();
     renderAll();
     connectSupabase();
