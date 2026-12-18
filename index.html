@@ -72,13 +72,18 @@
       </button>
     </div>
 
-    <!-- BARRA DE FECHA -->
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-3.5 py-2.5 mb-3 flex items-center justify-between">
+    <!-- BARRA DE FECHA (DD/MM/AAAA) -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-3.5 py-2.5 mb-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 font-bold text-sm text-gray-800">
         <span>📅</span>
         <span id="current-date-label"></span>
       </div>
-      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-red-50 text-[#c8102e]">HOY</span>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-prev-day" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día anterior">◀</button>
+        <input type="text" id="view-date-dmy" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" class="w-[106px] text-center px-2 py-1 rounded-lg border border-gray-300 text-xs font-bold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+        <button id="btn-next-day" class="w-7 h-7 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center" title="Día siguiente">▶</button>
+        <button id="btn-go-today" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-red-50 text-[#c8102e] hover:bg-red-100">HOY</button>
+      </div>
     </div>
 
     <!-- AVISO DEL DÍA -->
@@ -92,7 +97,7 @@
     <div id="completed-filter-bar" class="hidden mb-3 flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-gray-200">
       <span class="text-xs font-bold text-gray-500">Mostrar completadas:</span>
       <div class="flex gap-1.5">
-        <button data-cfilter="hoy" class="cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#c8102e] text-white">Hoy</button>
+        <button data-cfilter="hoy" class="cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#c8102e] text-white">Del día</button>
         <button data-cfilter="todas" class="cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 text-gray-600">Todas</button>
       </div>
     </div>
@@ -123,7 +128,7 @@
             <span id="kcount-completada" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs">0</span>
           </h2>
           <div class="flex gap-1">
-            <button data-cfilter="hoy" class="cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-600 text-white">Hoy</button>
+            <button data-cfilter="hoy" class="cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-600 text-white">Del día</button>
             <button data-cfilter="todas" class="cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-gray-100 text-gray-600">Todas</button>
           </div>
         </div>
@@ -166,28 +171,7 @@
       pin: '2257'
     };
 
-    const DEFAULT_EMPLOYEES = [
-      { id: 'emp-1', nombre: 'María', activo: true },
-      { id: 'emp-2', nombre: 'Carlos', activo: true },
-      { id: 'emp-3', nombre: 'Laura', activo: true }
-    ];
-
-    const DEFAULT_TASKS = [
-      {
-        id: 'task-1',
-        titulo: 'Reponer cámara de lácteos y yogures',
-        urgente: true,
-        diaria: true,
-        estado: 'pendiente',
-        asignado_a: '',
-        completado_por: '',
-        completado_en: null,
-        nota: 'Priorizar caducidades próximas',
-        foto_url: '',
-        registrada_por_empleado: false,
-        creado_en: new Date().toISOString()
-      }
-    ];
+    const PHOTO_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
     const SQL_SCHEMA = `-- Ejecuta esto en el SQL Editor de Supabase
 create table if not exists public.empleados (
@@ -203,6 +187,7 @@ create table if not exists public.tareas (
   urgente boolean default false,
   diaria boolean default false,
   estado text default 'pendiente',
+  fecha_programada date default current_date,
   asignado_a text,
   completado_por text,
   completado_en timestamptz,
@@ -211,6 +196,8 @@ create table if not exists public.tareas (
   registrada_por_empleado boolean default false,
   creado_en timestamptz default now()
 );
+
+alter table public.tareas add column if not exists fecha_programada date default current_date;
 
 create table if not exists public.historial_tareas (
   id text primary key,
@@ -223,9 +210,21 @@ create table if not exists public.historial_tareas (
   completado_en timestamptz default now()
 );
 
-alter table public.empleados disable row level security;
-alter table public.tareas disable row level security;
-alter table public.historial_tareas disable row level security;`;
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+
+alter table public.empleados enable row level security;
+alter table public.tareas enable row level security;
+alter table public.historial_tareas enable row level security;
+
+drop policy if exists "empleados_all" on public.empleados;
+create policy "empleados_all" on public.empleados for all to anon, authenticated using (true) with check (true);
+
+drop policy if exists "tareas_all" on public.tareas;
+create policy "tareas_all" on public.tareas for all to anon, authenticated using (true) with check (true);
+
+drop policy if exists "historial_all" on public.historial_tareas;
+create policy "historial_all" on public.historial_tareas for all to anon, authenticated using (true) with check (true);`;
 
     const STORAGE_KEY = 'suma_tareas_app_v2';
     let supabaseClient = null;
@@ -235,6 +234,66 @@ alter table public.historial_tareas disable row level security;`;
     let undoPayload = null;
     let pendingTaskId = null;
 
+    // =========================================================
+    // UTILIDADES DE FECHA (DD/MM/AAAA <-> YYYY-MM-DD)
+    // =========================================================
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function isoToDMY(iso) {
+      if (!iso) return '';
+      const clean = String(iso).slice(0, 10);
+      const parts = clean.split('-');
+      if (parts.length !== 3) return '';
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function dmyToISO(dmy) {
+      if (!dmy) return null;
+      const m = String(dmy).trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return null;
+      const day = Number(m[1]);
+      const month = Number(m[2]);
+      const year = Number(m[3]);
+      if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+      const dt = new Date(year, month - 1, day);
+      if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    function shiftISO(iso, deltaDays) {
+      const parts = (iso || getTodayISO()).split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatDateHeading(iso) {
+      const parts = (iso || getTodayISO()).split('-').map(Number);
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const weekday = dt.toLocaleDateString('es-ES', { weekday: 'long' });
+      const wCap = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+      return `${wCap}, ${isoToDMY(iso)}`;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatDateInputMask(el) {
+      el.addEventListener('input', () => {
+        let digits = el.value.replace(/\D/g, '').slice(0, 8);
+        if (digits.length > 4) digits = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+        else if (digits.length > 2) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+        el.value = digits;
+      });
+    }
+
+    // =========================================================
+    // ESTADO GLOBAL
+    // =========================================================
     const state = {
       config: { ...DEFAULT_CONFIG },
       employees: [],
@@ -243,33 +302,13 @@ alter table public.historial_tareas disable row level security;`;
       avisoDia: '',
       activeTab: 'pendiente',
       completedFilter: 'hoy',
+      selectedDate: getTodayISO(),
       isManager: false,
       viewMode: 'mobile',
       connected: false
     };
 
     const uid = (prefix = 'id') => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-    function formatTodayLabel() {
-      const s = new Date().toLocaleDateString('es-ES', {
-        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-      });
-      return s.charAt(0).toUpperCase() + s.slice(1);
-    }
-
-    function isToday(iso) {
-      if (!iso) return false;
-      const d = new Date(iso);
-      const n = new Date();
-      return d.getFullYear() === n.getFullYear() &&
-             d.getMonth() === n.getMonth() &&
-             d.getDate() === n.getDate();
-    }
-
-    function formatTime(iso) {
-      if (!iso) return '';
-      return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-    }
 
     function escapeHtml(str = '') {
       return String(str)
@@ -299,7 +338,9 @@ alter table public.historial_tareas disable row level security;`;
       document.getElementById('modal-body').innerHTML = '';
     }
 
-    // Compresión ligera de imagen a JPEG para que quepa bien
+    // =========================================================
+    // IMÁGENES + PURGA 7 DÍAS
+    // =========================================================
     function compressImageFile(file, maxSide = 900, quality = 0.72) {
       return new Promise((resolve, reject) => {
         if (!file) return resolve('');
@@ -318,8 +359,7 @@ alter table public.historial_tareas disable row level security;`;
             const canvas = document.createElement('canvas');
             canvas.width = width;
             canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
             resolve(canvas.toDataURL('image/jpeg', quality));
           };
           img.onerror = reject;
@@ -357,6 +397,28 @@ alter table public.historial_tareas disable row level security;`;
       };
     }
 
+    async function purgeExpiredPhotos() {
+      const cutoff = Date.now() - PHOTO_TTL_MS;
+      const expiredIds = [];
+      state.tasks = state.tasks.map((task) => {
+        if (!task.foto_url) return task;
+        const refDate = new Date(task.completado_en || task.creado_en || 0).getTime();
+        if (refDate && refDate < cutoff) {
+          expiredIds.push(task.id);
+          return { ...task, foto_url: '' };
+        }
+        return task;
+      });
+      if (!expiredIds.length) return;
+      saveLocal();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('tareas').update({ foto_url: '' }).in('id', expiredIds);
+      }
+    }
+
+    // =========================================================
+    // LOCAL STORAGE + SUPABASE
+    // =========================================================
     function loadLocal() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -367,22 +429,17 @@ alter table public.historial_tareas disable row level security;`;
             supabaseKey: parsed.config?.supabaseKey || DEFAULT_CONFIG.supabaseKey,
             pin: parsed.config?.pin || DEFAULT_CONFIG.pin
           };
-          state.employees = Array.isArray(parsed.employees) && parsed.employees.length ? parsed.employees : [...DEFAULT_EMPLOYEES];
-          state.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [...DEFAULT_TASKS];
+          state.employees = Array.isArray(parsed.employees) ? parsed.employees : [];
+          state.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
           state.history = Array.isArray(parsed.history) ? parsed.history : [];
           state.avisoDia = parsed.avisoDia || '';
-        } else {
-          state.config = { ...DEFAULT_CONFIG };
-          state.employees = [...DEFAULT_EMPLOYEES];
-          state.tasks = [...DEFAULT_TASKS];
         }
       } catch {
         state.config = { ...DEFAULT_CONFIG };
-        state.employees = [...DEFAULT_EMPLOYEES];
-        state.tasks = [...DEFAULT_TASKS];
       }
       state.viewMode = localStorage.getItem('suma_view_mode') === 'pc' ? 'pc' : 'mobile';
       state.isManager = localStorage.getItem('suma_is_manager') === 'true';
+      purgeExpiredPhotos();
     }
 
     function saveLocal() {
@@ -439,6 +496,7 @@ alter table public.historial_tareas disable row level security;`;
         state.employees = empRes.data || [];
         state.tasks = taskRes.data || [];
         state.history = histRes.data || [];
+        await purgeExpiredPhotos();
         saveLocal();
         updateConnBadge(true, 'Supabase en vivo');
         subscribeRealtime();
@@ -471,6 +529,7 @@ alter table public.historial_tareas disable row level security;`;
       if (!empRes.error) state.employees = empRes.data || [];
       if (!taskRes.error) state.tasks = taskRes.data || [];
       if (!histRes.error) state.history = histRes.data || [];
+      await purgeExpiredPhotos();
       saveLocal();
       renderAll();
     }
@@ -484,7 +543,7 @@ alter table public.historial_tareas disable row level security;`;
       renderAll();
       if (state.connected && supabaseClient) {
         const { error } = await supabaseClient.from('tareas').upsert(payload);
-        if (error) showToast('Error guardando tarea en nube (revisa tamaño de foto)');
+        if (error) showToast('Error guardando tarea en nube');
       }
     }
 
@@ -504,7 +563,8 @@ alter table public.historial_tareas disable row level security;`;
       saveLocal();
       renderAll();
       if (state.connected && supabaseClient) {
-        await supabaseClient.from('empleados').upsert(emp);
+        const { error } = await supabaseClient.from('empleados').upsert(emp);
+        if (error) showToast('Error guardando empleado en nube');
       }
     }
 
@@ -533,6 +593,9 @@ alter table public.historial_tareas disable row level security;`;
       }
     }
 
+    // =========================================================
+    // DESHACER (10s)
+    // =========================================================
     function startUndoToast(label, payload) {
       clearInterval(undoInterval);
       undoPayload = payload;
@@ -564,6 +627,9 @@ alter table public.historial_tareas disable row level security;`;
       showToast('Acción deshecha');
     }
 
+    // =========================================================
+    // RENDERIZADO
+    // =========================================================
     function applyLayoutMode() {
       const isPC = state.isManager && state.viewMode === 'pc';
       const headerInner = document.getElementById('header-inner');
@@ -597,10 +663,14 @@ alter table public.historial_tareas disable row level security;`;
     }
 
     function filterTasksByStatus(status) {
-      let list = state.tasks.filter(t => t.estado === status);
-      if (status === 'completada' && state.completedFilter === 'hoy') {
-        list = list.filter(t => isToday(t.completado_en));
-      }
+      const targetDate = state.selectedDate || getTodayISO();
+      let list = state.tasks.filter(t => {
+        if (t.estado !== status) return false;
+        if (status === 'completada' && state.completedFilter === 'todas') return true;
+        const taskDate = (t.fecha_programada || (t.creado_en ? t.creado_en.slice(0, 10) : targetDate)).slice(0, 10);
+        return taskDate === targetDate;
+      });
+
       return list.sort((a, b) => {
         if (status !== 'completada' && !!a.urgente !== !!b.urgente) {
           return a.urgente ? -1 : 1;
@@ -624,10 +694,14 @@ alter table public.historial_tareas disable row level security;`;
           ? 'border-emerald-200 bg-emerald-50/30'
           : 'border-gray-200 bg-white';
 
+      const taskDateISO = (task.fecha_programada || (task.creado_en ? task.creado_en.slice(0, 10) : getTodayISO())).slice(0, 10);
       const badges = [];
       if (task.urgente) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#c8102e] text-white">URGENTE</span>');
       if (task.diaria) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">DIARIA</span>');
       if (task.registrada_por_empleado) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">EXTRA</span>');
+      if (state.completedFilter === 'todas' && isDone) {
+        badges.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">${isoToDMY(taskDateISO)}</span>`);
+      }
 
       const photoHtml = task.foto_url
         ? `<button type="button" onclick="viewPhotoModal('${escapeHtml(task.foto_url)}')" class="mt-2 block w-full text-left">
@@ -684,7 +758,11 @@ alter table public.historial_tareas disable row level security;`;
     }
 
     function renderAll() {
-      document.getElementById('current-date-label').textContent = formatTodayLabel();
+      document.getElementById('current-date-label').textContent = formatDateHeading(state.selectedDate);
+      const dateInput = document.getElementById('view-date-dmy');
+      if (document.activeElement !== dateInput) {
+        dateInput.value = isoToDMY(state.selectedDate);
+      }
 
       document.getElementById('manager-bar').classList.toggle('hidden', !state.isManager);
       document.getElementById('encargado-icon').textContent = state.isManager ? '🔓' : '🔒';
@@ -742,13 +820,16 @@ alter table public.historial_tareas disable row level security;`;
       const currentList = state.activeTab === 'pendiente' ? pend : state.activeTab === 'en_proceso' ? proc : comp;
       document.getElementById('task-list-mobile').innerHTML = currentList.length
         ? currentList.map(renderTaskCard).join('')
-        : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 font-medium">No hay tareas aquí todavía.</div>`;
+        : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 font-medium">No hay tareas para el ${isoToDMY(state.selectedDate)}.</div>`;
 
       document.getElementById('kanban-pendiente').innerHTML = pend.length ? pend.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin pendientes</p>`;
       document.getElementById('kanban-en_proceso').innerHTML = proc.length ? proc.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin tareas en curso</p>`;
       document.getElementById('kanban-completada').innerHTML = comp.length ? comp.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin completadas</p>`;
     }
 
+    // =========================================================
+    // MODALES Y ACCIONES
+    // =========================================================
     function employeeSelectHtml(id = 'emp-select') {
       const activos = state.employees.filter(e => e.activo !== false);
       if (!activos.length) {
@@ -886,12 +967,14 @@ alter table public.historial_tareas disable row level security;`;
         const titulo = document.getElementById('ft-titulo').value.trim();
         const empleado = document.getElementById('ft-empleado').value;
         const now = new Date().toISOString();
+        const todayISO = getTodayISO();
         const task = {
           id: uid('task'),
           titulo,
           urgente: false,
           diaria: false,
           estado: 'completada',
+          fecha_programada: todayISO,
           asignado_a: '',
           completado_por: empleado,
           completado_en: now,
@@ -919,11 +1002,19 @@ alter table public.historial_tareas disable row level security;`;
 
     window.openTaskForm = (id = null) => {
       const existing = id ? state.tasks.find(t => t.id === id) : null;
+      const defaultISO = existing?.fecha_programada
+        ? String(existing.fecha_programada).slice(0, 10)
+        : (state.selectedDate || getTodayISO());
+
       openModal(existing ? 'Editar tarea' : 'Nueva tarea', `
         <form id="form-task" class="space-y-3">
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Título</label>
             <input id="tk-titulo" required value="${existing ? escapeHtml(existing.titulo) : ''}" placeholder="Ej: Reponer fruta de temporada" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Fecha programada (DD/MM/AAAA)</label>
+            <input id="tk-fecha-dmy" type="text" inputmode="numeric" maxlength="10" required value="${isoToDMY(defaultISO)}" placeholder="DD/MM/AAAA" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-600 mb-1">Nota (opcional)</label>
@@ -940,8 +1031,18 @@ alter table public.historial_tareas disable row level security;`;
           <button type="submit" class="w-full py-3 rounded-xl bg-[#c8102e] hover:bg-[#a80d26] text-white font-extrabold text-sm">${existing ? 'Guardar cambios' : 'Crear tarea'}</button>
         </form>
       `);
+
+      const dateField = document.getElementById('tk-fecha-dmy');
+      formatDateInputMask(dateField);
+
       document.getElementById('form-task').onsubmit = async (e) => {
         e.preventDefault();
+        const isoDate = dmyToISO(dateField.value);
+        if (!isoDate) {
+          showToast('Introduce una fecha válida (DD/MM/AAAA)');
+          dateField.focus();
+          return;
+        }
         const task = existing ? { ...existing } : {
           id: uid('task'),
           estado: 'pendiente',
@@ -953,12 +1054,13 @@ alter table public.historial_tareas disable row level security;`;
           creado_en: new Date().toISOString()
         };
         task.titulo = document.getElementById('tk-titulo').value.trim();
+        task.fecha_programada = isoDate;
         task.nota = document.getElementById('tk-nota').value.trim();
         task.urgente = document.getElementById('tk-urgente').checked;
         task.diaria = document.getElementById('tk-diaria').checked;
         closeModal();
         await dbUpsertTask(task);
-        showToast(existing ? 'Tarea actualizada' : 'Tarea creada');
+        showToast(existing ? 'Tarea actualizada' : `Tarea creada para el ${isoToDMY(isoDate)}`);
       };
     };
 
@@ -1059,11 +1161,13 @@ alter table public.historial_tareas disable row level security;`;
     }
 
     function openWhatsappModal() {
-      const hoy = state.tasks.filter(t => t.estado === 'completada' && isToday(t.completado_en));
-      const pend = state.tasks.filter(t => t.estado !== 'completada');
-      let txt = `📋 *PARTE DIARIO SUMA - ${formatTodayLabel()}*\n\n`;
-      txt += `✅ *Completadas hoy (${hoy.length}):*\n`;
-      txt += hoy.length ? hoy.map(t => `• ${t.titulo} (${t.completado_por || 'Empleado'})${t.foto_url ? ' 📷' : ''}`).join('\n') : '• Ninguna todavía';
+      const d = state.selectedDate || getTodayISO();
+      const delDia = state.tasks.filter(t => (t.fecha_programada || (t.creado_en ? t.creado_en.slice(0, 10) : d)).slice(0, 10) === d);
+      const comp = delDia.filter(t => t.estado === 'completada');
+      const pend = delDia.filter(t => t.estado !== 'completada');
+      let txt = `📋 *PARTE DIARIO SUMA - ${isoToDMY(d)}*\n\n`;
+      txt += `✅ *Completadas (${comp.length}):*\n`;
+      txt += comp.length ? comp.map(t => `• ${t.titulo} (${t.completado_por || 'Empleado'})${t.foto_url ? ' 📷' : ''}`).join('\n') : '• Ninguna todavía';
       txt += `\n\n⏳ *Pendientes / En proceso (${pend.length}):*\n`;
       txt += pend.length ? pend.map(t => `• ${t.urgente ? '🔴 ' : ''}${t.titulo}`).join('\n') : '• ¡Todo hecho!';
       if (state.avisoDia) txt += `\n\n📢 *Aviso:* ${state.avisoDia}`;
@@ -1110,7 +1214,7 @@ alter table public.historial_tareas disable row level security;`;
 
           <div class="bg-slate-900 text-slate-100 rounded-xl p-3">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-extrabold">SQL para crear tablas en Supabase</span>
+              <span class="text-xs font-extrabold">SQL para Supabase</span>
               <button id="btn-copy-sql" class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold">Copiar SQL</button>
             </div>
             <pre class="text-[10px] overflow-x-auto max-h-40 text-emerald-300">${escapeHtml(SQL_SCHEMA)}</pre>
@@ -1150,8 +1254,12 @@ alter table public.historial_tareas disable row level security;`;
       };
     }
 
+    // =========================================================
+    // EVENTOS INICIALES
+    // =========================================================
     document.getElementById('modal-close').onclick = closeModal;
     document.getElementById('modal-overlay').onclick = (e) => { if (e.target.id === 'modal-overlay') closeModal(); };
+
     document.getElementById('btn-encargado').onclick = () => {
       if (state.isManager) {
         state.isManager = false;
@@ -1168,6 +1276,7 @@ alter table public.historial_tareas disable row level security;`;
       renderAll();
       showToast('Saliste del Modo Encargado');
     };
+
     document.getElementById('btn-new-task').onclick = () => openTaskForm();
     document.getElementById('btn-aviso').onclick = openAvisoModal;
     document.getElementById('btn-edit-aviso-inline').onclick = openAvisoModal;
@@ -1181,6 +1290,32 @@ alter table public.historial_tareas disable row level security;`;
     document.getElementById('btn-toggle-view').onclick = () => {
       state.viewMode = state.viewMode === 'pc' ? 'mobile' : 'pc';
       localStorage.setItem('suma_view_mode', state.viewMode);
+      renderAll();
+    };
+
+    // Controles de fecha DD/MM/AAAA
+    const viewDateDMY = document.getElementById('view-date-dmy');
+    formatDateInputMask(viewDateDMY);
+    viewDateDMY.addEventListener('change', () => {
+      const iso = dmyToISO(viewDateDMY.value);
+      if (!iso) {
+        showToast('Usa formato DD/MM/AAAA');
+        viewDateDMY.value = isoToDMY(state.selectedDate);
+        return;
+      }
+      state.selectedDate = iso;
+      renderAll();
+    });
+    document.getElementById('btn-prev-day').onclick = () => {
+      state.selectedDate = shiftISO(state.selectedDate, -1);
+      renderAll();
+    };
+    document.getElementById('btn-next-day').onclick = () => {
+      state.selectedDate = shiftISO(state.selectedDate, 1);
+      renderAll();
+    };
+    document.getElementById('btn-go-today').onclick = () => {
+      state.selectedDate = getTodayISO();
       renderAll();
     };
 
