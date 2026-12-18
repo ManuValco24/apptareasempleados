@@ -4,2475 +4,1148 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>APP Tareas SUMA</title>
-  <!-- Tailwind CSS -->
+  <meta name="theme-color" content="#c8102e" />
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <!-- Supabase JS Client (opcional, solo se activa si se configuran credenciales) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            suma: {
-              red: '#D71920',
-              darkred: '#B01218',
-              lightred: '#FFF1F2',
-              dark: '#1F2937',
-              gray: '#F3F4F6',
-            }
-          }
-        }
-      }
-    };
-  </script>
   <style>
-    body {
-      font-family: 'Inter', system-ui, sans-serif;
-      -webkit-tap-highlight-color: transparent;
-      background-color: #F3F4F6;
-    }
-    /* Animación suave para modales */
-    @keyframes slideUp {
-      from { transform: translateY(20px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    .animate-slide-up {
-      animation: slideUp 0.2s ease-out forwards;
-    }
-    /* Ocultar scrollbar en pestañas horizontales si la pantalla es muy estrecha */
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    /* Modo PC (Tablero Kanban de 3 columnas para el Encargado) */
-    body.pc-mode #header-inner,
-    body.pc-mode #manager-toolbar-inner,
-    body.pc-mode #main-container {
-      max-width: 1280px;
-    }
-    body.pc-mode #tabs-nav {
-      display: none;
-    }
-    body.pc-mode #kanban-board {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.25rem;
-      align-items: start;
-    }
-    @media (max-width: 899px) {
-      body.pc-mode #kanban-board {
-        grid-template-columns: 1fr;
-      }
-    }
-    body.pc-mode .kanban-col-header {
-      display: flex;
-    }
-    body.pc-mode #completed-filter-bar-mobile {
-      display: none !important;
-    }
-    body.pc-mode #completed-filter-bar-pc {
-      display: grid;
-    }
-    body.pc-mode #task-list-mobile-wrap {
-      display: none;
-    }
-    body.pc-mode #kanban-board {
-      display: grid;
-    }
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .kanban-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+    @media (max-width: 900px) { .kanban-grid { grid-template-columns: 1fr; } }
+    .toast-enter { animation: slideUp 0.25s ease-out; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   </style>
 </head>
-<body class="text-slate-800 min-h-screen flex flex-col">
+<body class="text-gray-900 min-h-screen pb-24">
 
-  <!-- CABECERA FIJA -->
-  <header class="sticky top-0 z-30 bg-suma-red text-white shadow-md">
-    <div id="header-inner" class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2 transition-all duration-200">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <!-- Logo simple SUMA -->
-        <div class="w-10 h-10 rounded-xl bg-white text-suma-red flex items-center justify-center font-black text-xl shadow-sm shrink-0">
-          +
-        </div>
+  <!-- CABECERA -->
+  <header class="bg-[#c8102e] text-white sticky top-0 z-30 shadow-md">
+    <div id="header-inner" class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-3 transition-all">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-white text-[#c8102e] flex items-center justify-center font-black text-2xl shadow-sm shrink-0">+</div>
         <div class="min-w-0">
-          <h1 class="font-extrabold text-lg leading-tight tracking-tight truncate">APP Tareas SUMA</h1>
-          <div class="flex items-center gap-1.5 text-[11px] font-medium text-red-100">
-            <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-300 inline-block"></span>
-            <span id="sync-label">Modo Local</span>
+          <h1 class="font-extrabold text-lg leading-tight truncate">APP Tareas SUMA</h1>
+          <div class="flex items-center gap-1.5 text-xs font-medium text-white/95">
+            <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>
+            <span id="conn-text">Conectando...</span>
           </div>
         </div>
       </div>
 
-      <!-- Botón Candado Modo Encargado -->
-      <button
-        id="btn-manager-toggle"
-        class="flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs shadow-sm transition active:scale-95 shrink-0 bg-white/15 hover:bg-white/25 border border-white/30"
-        title="Modo Encargado"
-      >
-        <span id="manager-lock-icon">🔒</span>
-        <span id="manager-lock-text">Encargado</span>
-      </button>
-    </div>
-
-    <!-- BARRA DE ENCARGADO (oculta por defecto) -->
-    <div id="manager-toolbar" class="hidden bg-slate-900 text-white border-t border-slate-700">
-      <div id="manager-toolbar-inner" class="max-w-lg mx-auto px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar transition-all duration-200">
-        <button id="btn-new-task" class="flex-1 min-w-[90px] flex items-center justify-center gap-1 bg-suma-red hover:bg-suma-darkred text-white font-bold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 shadow whitespace-nowrap">
-          <span>＋</span> Nueva
-        </button>
-        <button id="btn-open-ranking" class="flex-1 min-w-[90px] flex items-center justify-center gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 shadow whitespace-nowrap">
-          <span>🏆</span> Ranking
-        </button>
-        <button id="btn-open-whatsapp" class="flex-1 min-w-[90px] flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 shadow whitespace-nowrap">
-          <span>💬</span> Parte WA
-        </button>
-        <button id="btn-reset-daily" class="flex-1 min-w-[90px] flex items-center justify-center gap-1 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 whitespace-nowrap">
-          <span>🔄</span> Reiniciar
-        </button>
-        <button id="btn-manage-employees" class="flex-1 min-w-[85px] flex items-center justify-center gap-1 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 whitespace-nowrap">
-          <span>👥</span> Equipo
-        </button>
-        <button id="btn-settings" class="flex-1 min-w-[85px] flex items-center justify-center gap-1 bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs py-2.5 px-2.5 rounded-xl transition active:scale-95 whitespace-nowrap">
-          <span>⚙️</span> Ajustes
-        </button>
-        <button id="btn-toggle-view-mode" class="flex-1 min-w-[115px] flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow whitespace-nowrap" title="Cambiar entre vista Móvil y tablero PC">
-          <span id="view-mode-icon">💻</span>
-          <span id="view-mode-text">Modo PC</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-encargado" class="px-3.5 py-2 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 text-sm font-bold flex items-center gap-1.5 transition">
+          <span id="encargado-icon">🔒</span>
+          <span id="encargado-label">Encargado</span>
         </button>
       </div>
     </div>
 
-    <!-- PESTAÑAS SUPERIORES -->
-    <nav id="tabs-nav" class="bg-white text-slate-600 border-b border-slate-200">
-      <div class="max-w-lg mx-auto grid grid-cols-3 text-sm font-bold">
-        <button data-tab="pendiente" class="tab-btn py-3 px-2 border-b-[3px] border-suma-red text-suma-red flex items-center justify-center gap-1.5 transition">
-          <span>Pendientes</span>
-          <span id="badge-pendiente" class="px-1.5 py-0.5 text-[11px] rounded-full bg-suma-red text-white min-w-[20px] text-center">0</span>
-        </button>
-        <button data-tab="en_proceso" class="tab-btn py-3 px-2 border-b-[3px] border-transparent hover:text-slate-800 flex items-center justify-center gap-1.5 transition">
-          <span>En proceso</span>
-          <span id="badge-en_proceso" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 min-w-[20px] text-center">0</span>
-        </button>
-        <button data-tab="completada" class="tab-btn py-3 px-2 border-b-[3px] border-transparent hover:text-slate-800 flex items-center justify-center gap-1.5 transition">
-          <span>Completadas</span>
-          <span id="badge-completada" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 min-w-[20px] text-center">0</span>
-        </button>
+    <!-- BARRA DE CONTROL DEL ENCARGADO (solo visible tras meter PIN) -->
+    <div id="manager-bar" class="hidden bg-[#9f0c24] border-t border-white/15">
+      <div id="manager-bar-inner" class="max-w-lg mx-auto px-4 py-2 flex flex-wrap items-center gap-2 text-xs font-bold">
+        <button id="btn-new-task" class="px-3 py-1.5 rounded-lg bg-white text-[#c8102e] hover:bg-gray-100">+ Nueva tarea</button>
+        <button id="btn-aviso" class="px-3 py-1.5 rounded-lg bg-amber-400 text-gray-900 hover:bg-amber-300">📢 Aviso</button>
+        <button id="btn-employees" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">👥 Empleados</button>
+        <button id="btn-ranking" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">🏆 Ranking</button>
+        <button id="btn-whatsapp" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white">📲 Parte</button>
+        <button id="btn-toggle-view" class="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white">💻 Modo PC</button>
+        <button id="btn-settings" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white">⚙️ Ajustes</button>
+        <button id="btn-logout-manager" class="px-3 py-1.5 rounded-lg bg-black/30 hover:bg-black/45 text-white ml-auto">Salir</button>
       </div>
-    </nav>
+    </div>
   </header>
 
-  <!-- CONTENIDO PRINCIPAL: FECHA + BOTÓN REGISTRO + LISTA DE TAREAS -->
-  <main id="main-container" class="flex-1 max-w-lg w-full mx-auto px-4 py-3.5 pb-20 transition-all duration-200">
-    <!-- BARRA DE FECHA ACTUAL (entre las pestañas y la lista de tareas) -->
-    <div class="mb-3 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-sm flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="text-lg shrink-0" aria-hidden="true">📅</span>
-        <span id="current-date-label" class="text-sm font-extrabold text-slate-800 capitalize truncate">
-          Cargando fecha...
-        </span>
-      </div>
-      <span id="current-day-badge" class="px-2.5 py-0.5 rounded-full bg-red-50 text-suma-red border border-red-100 text-[11px] font-black shrink-0 uppercase tracking-wide">
-        HOY
-      </span>
-    </div>
+  <!-- CONTENIDO PRINCIPAL -->
+  <main id="main-container" class="max-w-lg mx-auto px-4 pt-3 transition-all">
 
-    <!-- BANNER: AVISO DEL DÍA (Nota del encargado) -->
-    <div id="daily-notice-container" class="hidden mb-3">
-      <div id="daily-notice-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3.5 shadow-sm flex items-start justify-between gap-2.5">
-        <div class="flex items-start gap-2.5 min-w-0">
-          <span class="text-xl shrink-0 leading-none mt-0.5">📢</span>
-          <div class="min-w-0">
-            <span class="block text-[11px] font-extrabold uppercase tracking-wide text-amber-800">Aviso del día</span>
-            <p id="daily-notice-text" class="text-sm font-semibold text-amber-950 leading-snug mt-0.5 break-words"></p>
-          </div>
-        </div>
-        <div id="daily-notice-actions" class="hidden flex items-center gap-1 shrink-0">
-          <button id="btn-edit-notice" class="w-8 h-8 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 flex items-center justify-center text-xs" title="Editar aviso">✏️</button>
-          <button id="btn-delete-notice" class="w-8 h-8 rounded-xl bg-red-50 hover:bg-red-100 text-suma-red flex items-center justify-center text-xs" title="Borrar aviso">🗑️</button>
-        </div>
-      </div>
-      <button id="btn-add-notice" class="hidden w-full py-2.5 px-4 rounded-2xl bg-amber-50/70 hover:bg-amber-100 border border-dashed border-amber-300 text-amber-900 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-        <span>📢</span> + Añadir Aviso del día
+    <!-- PESTAÑAS (solo visibles en Modo Móvil) -->
+    <div id="mobile-tabs" class="bg-white rounded-xl shadow-sm border border-gray-200 flex mb-3 overflow-hidden">
+      <button data-tab="pendiente" class="tab-btn flex-1 py-2.5 text-sm font-bold border-b-2 border-[#c8102e] text-[#c8102e] flex items-center justify-center gap-1.5">
+        Pendientes <span id="count-pendiente" class="px-1.5 py-0.5 text-xs rounded-full bg-[#c8102e] text-white">0</span>
+      </button>
+      <button data-tab="en_proceso" class="tab-btn flex-1 py-2.5 text-sm font-bold border-b-2 border-transparent text-gray-500 flex items-center justify-center gap-1.5">
+        En proceso <span id="count-en_proceso" class="px-1.5 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700">0</span>
+      </button>
+      <button data-tab="completada" class="tab-btn flex-1 py-2.5 text-sm font-bold border-b-2 border-transparent text-gray-500 flex items-center justify-center gap-1.5">
+        Completadas <span id="count-completada" class="px-1.5 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700">0</span>
       </button>
     </div>
 
-    <!-- FILTRO PARA PESTAÑA COMPLETADAS (Modo Móvil: Hoy vs Días anteriores / Todas) -->
-    <div id="completed-filter-bar-mobile" class="hidden mb-3 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 gap-1">
-      <button data-comp-filter="hoy" class="comp-filter-btn py-2 px-3 rounded-xl text-xs font-extrabold transition bg-emerald-600 text-white shadow-sm">
-        Hoy (<span id="comp-count-hoy">0</span>)
-      </button>
-      <button data-comp-filter="todas" class="comp-filter-btn py-2 px-3 rounded-xl text-xs font-extrabold transition text-slate-600 hover:bg-slate-50">
-        Días anteriores / Todas (<span id="comp-count-todas">0</span>)
-      </button>
+    <!-- BARRA DE FECHA -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 px-3.5 py-2.5 mb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2 font-bold text-sm text-gray-800">
+        <span>📅</span>
+        <span id="current-date-label"></span>
+      </div>
+      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-red-50 text-[#c8102e]">HOY</span>
     </div>
 
-    <!-- Aviso de error/info flotante (Toast) -->
-    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl max-w-[90vw] text-center pointer-events-none"></div>
+    <!-- AVISO DEL DÍA -->
+    <div id="aviso-banner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl px-3.5 py-2.5 mb-3 flex items-start gap-2 shadow-sm">
+      <span class="text-lg leading-none mt-0.5">📢</span>
+      <div class="flex-1 text-sm font-semibold whitespace-pre-line" id="aviso-text"></div>
+      <button id="btn-edit-aviso-inline" class="hidden text-xs font-bold px-2 py-1 rounded bg-amber-200 hover:bg-amber-300">Editar</button>
+    </div>
 
-    <!-- Barra flotante de Deshacer (10 segundos tras completar o registrar tarea) -->
-    <div id="undo-toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md bg-slate-900 text-white rounded-2xl shadow-2xl overflow-hidden border border-slate-700">
-      <div class="px-4 py-3 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-base shrink-0">✅</span>
-          <span id="undo-toast-text" class="text-xs font-bold truncate">Guardado</span>
-        </div>
-        <button id="btn-undo-action" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs transition active:scale-95">
-          Deshacer (<span id="undo-countdown">10</span>s)
-        </button>
-      </div>
-      <div class="w-full h-1 bg-slate-700">
-        <div id="undo-progress-bar" class="h-full bg-amber-400 transition-all duration-100 ease-linear" style="width: 100%;"></div>
+    <!-- FILTRO DE COMPLETADAS (Modo Móvil) -->
+    <div id="completed-filter-bar" class="hidden mb-3 flex items-center justify-between gap-2 bg-white rounded-xl px-3 py-2 border border-gray-200">
+      <span class="text-xs font-bold text-gray-500">Mostrar completadas:</span>
+      <div class="flex gap-1.5">
+        <button data-cfilter="hoy" class="cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#c8102e] text-white">Hoy</button>
+        <button data-cfilter="todas" class="cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 text-gray-600">Todas</button>
       </div>
     </div>
 
-    <!-- CONTENEDOR MODO MÓVIL (1 sola lista según pestaña activa) -->
-    <div id="task-list-mobile-wrap">
-      <!-- Contenedor de tarjetas -->
-      <div id="task-list" class="space-y-3"></div>
+    <!-- CONTENEDOR DE TAREAS (Modo Móvil) -->
+    <div id="task-list-mobile" class="space-y-2.5"></div>
 
-      <!-- Estado vacío -->
-      <div id="empty-state" class="hidden text-center py-12 px-4">
-        <div class="text-5xl mb-3">📋</div>
-        <h3 class="text-lg font-bold text-slate-700" id="empty-title">No hay tareas aquí</h3>
-        <p class="text-sm text-slate-500 mt-1" id="empty-subtitle">Todo está al día en esta sección.</p>
-      </div>
-    </div>
-
-    <!-- CONTENEDOR MODO PC (Tablero Kanban de 3 columnas simultáneas) -->
-    <div id="kanban-board" class="hidden">
-      <!-- Columna Pendientes -->
-      <section class="bg-slate-200/60 border border-slate-200 rounded-3xl p-3 flex flex-col gap-3">
-        <div class="kanban-col-header flex items-center justify-between px-1.5 pt-0.5">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-suma-red inline-block"></span>
-            <h2 class="text-sm font-black text-slate-800 uppercase tracking-wide">Pendientes</h2>
-          </div>
-          <span id="kanban-badge-pendiente" class="px-2 py-0.5 text-xs font-black rounded-full bg-suma-red text-white min-w-[24px] text-center">0</span>
-        </div>
-        <div id="kanban-col-pendiente" class="space-y-3"></div>
+    <!-- CONTENEDOR KANBAN (Modo PC) -->
+    <div id="task-list-kanban" class="hidden kanban-grid">
+      <section class="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+        <h2 class="font-extrabold text-sm text-[#c8102e] mb-2.5 flex items-center justify-between">
+          <span>⏳ Pendientes</span>
+          <span id="kcount-pendiente" class="px-2 py-0.5 rounded-full bg-red-50 text-[#c8102e] text-xs">0</span>
+        </h2>
+        <div id="kanban-pendiente" class="space-y-2.5 min-h-[120px]"></div>
       </section>
-
-      <!-- Columna En proceso -->
-      <section class="bg-amber-50/70 border border-amber-200/80 rounded-3xl p-3 flex flex-col gap-3">
-        <div class="kanban-col-header flex items-center justify-between px-1.5 pt-0.5">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-            <h2 class="text-sm font-black text-amber-900 uppercase tracking-wide">En proceso</h2>
-          </div>
-          <span id="kanban-badge-en_proceso" class="px-2 py-0.5 text-xs font-black rounded-full bg-amber-500 text-slate-950 min-w-[24px] text-center">0</span>
-        </div>
-        <div id="kanban-col-en_proceso" class="space-y-3"></div>
+      <section class="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+        <h2 class="font-extrabold text-sm text-amber-600 mb-2.5 flex items-center justify-between">
+          <span>🔧 En proceso</span>
+          <span id="kcount-en_proceso" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs">0</span>
+        </h2>
+        <div id="kanban-en_proceso" class="space-y-2.5 min-h-[120px]"></div>
       </section>
-
-      <!-- Columna Completadas -->
-      <section class="bg-emerald-50/70 border border-emerald-200/80 rounded-3xl p-3 flex flex-col gap-3">
-        <div class="kanban-col-header flex items-center justify-between gap-2 px-1.5 pt-0.5">
-          <div class="flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block"></span>
-            <h2 class="text-sm font-black text-emerald-900 uppercase tracking-wide">Completadas</h2>
+      <section class="bg-white rounded-2xl border border-gray-200 p-3 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5 gap-2">
+          <h2 class="font-extrabold text-sm text-emerald-700 flex items-center gap-1.5">
+            <span>✅ Completadas</span>
+            <span id="kcount-completada" class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs">0</span>
+          </h2>
+          <div class="flex gap-1">
+            <button data-cfilter="hoy" class="cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-600 text-white">Hoy</button>
+            <button data-cfilter="todas" class="cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-gray-100 text-gray-600">Todas</button>
           </div>
-          <span id="kanban-badge-completada" class="px-2 py-0.5 text-xs font-black rounded-full bg-emerald-600 text-white min-w-[24px] text-center">0</span>
         </div>
-        <!-- Filtro Hoy / Todas dentro de la columna Completadas en Modo PC -->
-        <div id="completed-filter-bar-pc" class="hidden bg-white p-1 rounded-2xl border border-emerald-200 shadow-sm grid grid-cols-2 gap-1">
-          <button data-comp-filter="hoy" class="comp-filter-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition bg-emerald-600 text-white shadow-sm">
-            Hoy (<span id="comp-count-hoy-pc">0</span>)
-          </button>
-          <button data-comp-filter="todas" class="comp-filter-btn py-1.5 px-2 rounded-xl text-[11px] font-extrabold transition text-slate-600 hover:bg-slate-50">
-            Todas (<span id="comp-count-todas-pc">0</span>)
-          </button>
-        </div>
-        <div id="kanban-col-completada" class="space-y-3"></div>
+        <div id="kanban-completada" class="space-y-2.5 min-h-[120px]"></div>
       </section>
     </div>
 
-    <!-- BOTÓN VISIBLE PARA EMPLEADOS: REGISTRAR TAREA HECHA FUERA DE LA LISTA (debajo de las tareas) -->
-    <button
-      id="btn-open-self-log"
-      class="w-full mt-4 py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 active:scale-[0.98] transition"
-    >
-      <span class="text-base leading-none">＋</span>
-      <span>Registrar tarea hecha</span>
-    </button>
   </main>
 
-  <!-- ==================== MODALES ==================== -->
+  <!-- BOTÓN FLOTANTE PARA EMPLEADOS (Registrar tarea hecha libremente) -->
+  <button id="btn-free-task" class="fixed bottom-5 right-5 z-20 bg-[#c8102e] hover:bg-[#a80d26] active:scale-95 text-white font-bold px-4 py-3 rounded-full shadow-lg flex items-center gap-2 text-sm">
+    <span class="text-lg leading-none">+</span>
+    <span>Registrar tarea hecha</span>
+  </button>
 
-  <!-- 1. MODAL: PIN ENCARGADO -->
-  <div id="modal-pin" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl animate-slide-up">
-      <div class="text-center mb-4">
-        <div class="w-12 h-12 rounded-2xl bg-red-50 text-suma-red flex items-center justify-center text-2xl mx-auto mb-2">🔐</div>
-        <h2 class="text-lg font-extrabold text-slate-900">Acceso Encargado</h2>
-        <p class="text-xs text-slate-500 mt-1">Introduce el PIN de 4 dígitos</p>
+  <!-- TOAST DESHACER (10s) -->
+  <div id="undo-toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-md bg-gray-900 text-white rounded-xl px-4 py-3 shadow-xl flex items-center justify-between gap-3 toast-enter">
+    <span id="undo-toast-text" class="text-sm font-medium truncate">Tarea completada</span>
+    <button id="btn-undo" class="px-3 py-1.5 rounded-lg bg-amber-400 text-gray-900 text-xs font-extrabold shrink-0">Deshacer (<span id="undo-timer">10</span>s)</button>
+  </div>
+
+  <!-- TOAST MENSAJE GENERAL -->
+  <div id="info-toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm font-semibold px-4 py-2.5 rounded-full shadow-xl"></div>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="sticky top-0 bg-white border-b border-gray-100 px-4 py-3 flex items-center justify-between rounded-t-2xl">
+        <h3 id="modal-title" class="font-extrabold text-base text-gray-900"></h3>
+        <button id="modal-close" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-600">✕</button>
       </div>
-      <input
-        id="input-pin"
-        type="password"
-        inputmode="numeric"
-        maxlength="4"
-        placeholder="••••"
-        class="w-full text-center text-3xl tracking-[0.6em] font-black py-3 rounded-2xl border-2 border-slate-200 focus:border-suma-red focus:outline-none mb-2"
-      />
-      <p id="pin-error" class="text-xs text-suma-red font-semibold text-center hidden mb-3">PIN incorrecto. Inténtalo de nuevo.</p>
-      <div class="grid grid-cols-2 gap-2 mt-3">
-        <button data-close="modal-pin" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-sm transition">Cancelar</button>
-        <button id="btn-submit-pin" class="py-3 rounded-2xl bg-suma-red hover:bg-suma-darkred font-bold text-white text-sm shadow transition">Entrar</button>
-      </div>
+      <div id="modal-body" class="p-4"></div>
     </div>
   </div>
 
-  <!-- 2. MODAL: "LA HAGO YO" (Elegir empleado) -->
-  <div id="modal-start" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-2 mb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Empezar tarea</span>
-          <h2 id="start-task-title" class="text-lg font-extrabold text-slate-900 leading-snug">Título de la tarea</h2>
-        </div>
-        <button data-close="modal-start" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center shrink-0">✕</button>
-      </div>
-      <p class="text-sm font-semibold text-slate-600 mb-3">¿Quién la va a hacer?</p>
-      <div id="start-employees-grid" class="grid grid-cols-2 gap-2.5 mb-4"></div>
-      <button data-close="modal-start" class="w-full py-3 rounded-2xl bg-slate-100 font-bold text-slate-600 text-sm">Cancelar</button>
-    </div>
-  </div>
+  <script>
+    // =========================================================
+    // CONFIGURACIÓN POR DEFECTO (Incrustada)
+    // =========================================================
+    const DEFAULT_CONFIG = {
+      supabaseUrl: 'https://kttaejrcuwqfxzjzywxh.supabase.co',
+      supabaseKey: 'sb_publishable_A5ESDS-67Jp3CjEeyPEYjA_q4CFa5lX',
+      pin: '2257'
+    };
 
-  <!-- 3. MODAL: "¡HECHO!" (Empleado + Nota + Foto) -->
-  <div id="modal-complete" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-2 mb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Marcar como hecha</span>
-          <h2 id="complete-task-title" class="text-lg font-extrabold text-slate-900 leading-snug">Título de la tarea</h2>
-        </div>
-        <button data-close="modal-complete" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center shrink-0">✕</button>
-      </div>
+    const DEFAULT_EMPLOYEES = [
+      { id: 'emp-1', nombre: 'María', activo: true },
+      { id: 'emp-2', nombre: 'Carlos', activo: true },
+      { id: 'emp-3', nombre: 'Laura', activo: true }
+    ];
 
-      <!-- Selección de empleado -->
-      <div class="mb-4">
-        <p class="text-sm font-bold text-slate-700 mb-2">1. ¿Quién la ha completado? <span class="text-suma-red">*</span></p>
-        <div id="complete-employees-grid" class="grid grid-cols-2 gap-2.5"></div>
-      </div>
+    const DEFAULT_TASKS = [
+      {
+        id: 'task-1',
+        titulo: 'Reponer cámara de lácteos y yogures',
+        seccion: 'Frío',
+        urgente: true,
+        diaria: true,
+        estado: 'pendiente',
+        asignado_a: '',
+        completado_por: '',
+        completado_en: null,
+        nota: 'Priorizar caducidades próximas',
+        registrada_por_empleado: false,
+        creado_en: new Date().toISOString()
+      },
+      {
+        id: 'task-2',
+        titulo: 'Revisar precios y cartelería en panadería',
+        seccion: 'Panadería',
+        urgente: false,
+        diaria: true,
+        estado: 'pendiente',
+        asignado_a: '',
+        completado_por: '',
+        completado_en: null,
+        nota: '',
+        registrada_por_empleado: false,
+        creado_en: new Date().toISOString()
+      }
+    ];
 
-      <!-- Nota rápida opcional -->
-      <div class="mb-4">
-        <label for="complete-note" class="block text-sm font-bold text-slate-700 mb-1.5">2. Nota rápida (opcional)</label>
-        <textarea
-          id="complete-note"
-          rows="2"
-          placeholder="Ej. Hecho, pero falta reponer bolsas..."
-          class="w-full rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none p-3 text-sm"
-        ></textarea>
-      </div>
-
-      <!-- Foto de prueba opcional -->
-      <div class="mb-5">
-        <p class="text-sm font-bold text-slate-700 mb-1.5">3. Foto de prueba (opcional)</p>
-        <div class="flex items-center gap-3">
-          <label class="flex-1 cursor-pointer flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-slate-700 font-bold text-sm transition">
-            <span>📷</span> Hacer / subir foto
-            <input id="complete-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
-          </label>
-          <div id="complete-photo-preview-wrap" class="hidden relative w-16 h-16 shrink-0">
-            <img id="complete-photo-preview" src="" alt="Vista previa" class="w-16 h-16 rounded-xl object-cover border border-slate-200" />
-            <button id="btn-remove-photo" type="button" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-suma-red text-white text-xs font-bold shadow">✕</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Botones acción -->
-      <div class="grid grid-cols-3 gap-2">
-        <button data-close="modal-complete" class="col-span-1 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-sm">Cancelar</button>
-        <button id="btn-confirm-complete" class="col-span-2 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-extrabold text-white text-sm shadow-lg shadow-emerald-600/20 active:scale-[0.98] transition">
-          ✅ Confirmar ¡Hecho!
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3B. MODAL: REGISTRAR TAREA HECHA (Por el propio empleado) -->
-  <div id="modal-self-log" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-2 mb-3">
-        <div>
-          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Registro directo</span>
-          <h2 class="text-lg font-extrabold text-slate-900 leading-snug">＋ Registrar tarea hecha</h2>
-          <p class="text-xs text-slate-500 mt-0.5">Se guardará como cerrada y sumará punto en el Ranking.</p>
-        </div>
-        <button data-close="modal-self-log" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center shrink-0">✕</button>
-      </div>
-
-      <!-- Título de la tarea realizada -->
-      <div class="mb-4">
-        <label for="self-log-title" class="block text-sm font-bold text-slate-700 mb-1.5">1. ¿Qué tarea has hecho? <span class="text-suma-red">*</span></label>
-        <input
-          id="self-log-title"
-          type="text"
-          placeholder="Ej. Limpiar derrame en pasillo 2"
-          class="w-full rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none p-3 text-sm font-medium"
-        />
-      </div>
-
-      <!-- Selección de empleado -->
-      <div class="mb-4">
-        <p class="text-sm font-bold text-slate-700 mb-2">2. ¿Quién la ha hecho? <span class="text-suma-red">*</span></p>
-        <div id="self-log-employees-grid" class="grid grid-cols-2 gap-2.5"></div>
-      </div>
-
-      <!-- Nota rápida opcional -->
-      <div class="mb-4">
-        <label for="self-log-note" class="block text-sm font-bold text-slate-700 mb-1.5">3. Nota rápida (opcional)</label>
-        <textarea
-          id="self-log-note"
-          rows="2"
-          placeholder="Detalles extra si hace falta..."
-          class="w-full rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none p-3 text-sm"
-        ></textarea>
-      </div>
-
-      <!-- Foto de prueba opcional -->
-      <div class="mb-5">
-        <p class="text-sm font-bold text-slate-700 mb-1.5">4. Foto de prueba (opcional)</p>
-        <div class="flex items-center gap-3">
-          <label class="flex-1 cursor-pointer flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 text-slate-700 font-bold text-sm transition">
-            <span>📷</span> Hacer / subir foto
-            <input id="self-log-photo-input" type="file" accept="image/*" capture="environment" class="hidden" />
-          </label>
-          <div id="self-log-photo-preview-wrap" class="hidden relative w-16 h-16 shrink-0">
-            <img id="self-log-photo-preview" src="" alt="Vista previa" class="w-16 h-16 rounded-xl object-cover border border-slate-200" />
-            <button id="btn-remove-self-log-photo" type="button" class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-suma-red text-white text-xs font-bold shadow">✕</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Botones acción -->
-      <div class="grid grid-cols-3 gap-2">
-        <button data-close="modal-self-log" class="col-span-1 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-sm">Cancelar</button>
-        <button id="btn-confirm-self-log" class="col-span-2 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-extrabold text-white text-sm shadow-lg shadow-emerald-600/20 active:scale-[0.98] transition">
-          ✅ Guardar como hecha
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 4. MODAL: NUEVA / EDITAR TAREA (Encargado) -->
-  <div id="modal-task-form" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <h2 id="task-form-title" class="text-lg font-extrabold text-slate-900">Nueva tarea</h2>
-        <button data-close="modal-task-form" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
-
-      <form id="form-task" class="space-y-4">
-        <input type="hidden" id="task-form-id" />
-        <div>
-          <label for="task-title-input" class="block text-sm font-bold text-slate-700 mb-1">Título de la tarea <span class="text-suma-red">*</span></label>
-          <input id="task-title-input" type="text" required placeholder="Ej. Reponer estantería de agua" class="w-full rounded-2xl border-2 border-slate-200 focus:border-suma-red focus:outline-none p-3 text-sm font-medium" />
-        </div>
-
-        <div>
-          <label for="task-desc-input" class="block text-sm font-bold text-slate-700 mb-1">Descripción (opcional)</label>
-          <textarea id="task-desc-input" rows="2" placeholder="Detalles extra para los empleados..." class="w-full rounded-2xl border-2 border-slate-200 focus:border-suma-red focus:outline-none p-3 text-sm"></textarea>
-        </div>
-
-        <div class="grid grid-cols-1 gap-2.5">
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-red-50 border border-red-200 cursor-pointer">
-            <div>
-              <span class="font-bold text-sm text-suma-red block">🔥 Marcar como Urgente</span>
-              <span class="text-xs text-slate-600">Saldrá fijada arriba del todo</span>
-            </div>
-            <input id="task-urgent-input" type="checkbox" class="w-5 h-5 accent-suma-red" />
-          </label>
-
-          <label class="flex items-center justify-between p-3.5 rounded-2xl bg-blue-50 border border-blue-200 cursor-pointer">
-            <div>
-              <span class="font-bold text-sm text-blue-700 block">🔁 Tarea diaria fija</span>
-              <span class="text-xs text-slate-600">Se restaura al pulsar "Reiniciar diarias"</span>
-            </div>
-            <input id="task-daily-input" type="checkbox" class="w-5 h-5 accent-blue-600" />
-          </label>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 pt-2">
-          <button type="button" data-close="modal-task-form" class="col-span-1 py-3.5 rounded-2xl bg-slate-100 font-bold text-slate-700 text-sm">Cancelar</button>
-          <button type="submit" class="col-span-2 py-3.5 rounded-2xl bg-suma-red hover:bg-suma-darkred font-extrabold text-white text-sm shadow">Guardar tarea</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 5. MODAL: GESTIONAR EMPLEADOS (Encargado) -->
-  <div id="modal-employees" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[85vh] flex flex-col">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-extrabold text-slate-900">👥 Gestionar Empleados</h2>
-        <button data-close="modal-employees" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
-
-      <form id="form-add-employee" class="flex gap-2 mb-4">
-        <input id="input-new-employee" type="text" required placeholder="Nombre del empleado..." class="flex-1 rounded-2xl border-2 border-slate-200 focus:border-suma-red focus:outline-none px-3.5 py-2.5 text-sm font-medium" />
-        <button type="submit" class="px-4 py-2.5 rounded-2xl bg-suma-red hover:bg-suma-darkred text-white font-bold text-sm shrink-0">Añadir</button>
-      </form>
-
-      <div id="employees-manage-list" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
-    </div>
-  </div>
-
-  <!-- 6. MODAL: AJUSTES / SUPABASE (Encargado) -->
-  <div id="modal-settings" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-lg font-extrabold text-slate-900">⚙️ Ajustes y Supabase</h2>
-        <button data-close="modal-settings" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
-
-      <!-- Cambiar PIN -->
-      <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 mb-4">
-        <h3 class="font-bold text-sm text-slate-800 mb-2">PIN de Encargado (4 dígitos)</h3>
-        <div class="flex gap-2">
-          <input id="setting-new-pin" type="text" inputmode="numeric" maxlength="4" placeholder="2257" class="flex-1 rounded-xl border-2 border-slate-200 px-3 py-2 text-center font-bold tracking-widest" />
-          <button id="btn-save-pin" class="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold text-sm">Guardar</button>
-        </div>
-      </div>
-
-      <!-- Credenciales Supabase -->
-      <div class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 mb-4">
-        <h3 class="font-bold text-sm text-emerald-900 mb-1">Sincronización Supabase (Opcional)</h3>
-        <p class="text-xs text-emerald-800 mb-3">Si dejas estos campos vacíos, la app funcionará en modo local guardado en este móvil.</p>
-        <div class="space-y-2.5">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Supabase URL</label>
-            <input id="setting-sb-url" type="url" placeholder="https://tu-proyecto.supabase.co" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Anon Key</label>
-            <input id="setting-sb-key" type="text" placeholder="eyJhbGciOi..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white" />
-          </div>
-          <div class="flex gap-2 pt-1">
-            <button id="btn-save-supabase" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow">Conectar / Guardar</button>
-            <button id="btn-clear-supabase" class="px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-600 font-bold text-xs">Desconectar</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Script SQL listo para copiar -->
-      <div class="bg-slate-900 text-slate-100 p-4 rounded-2xl">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-slate-300">SQL para crear tablas en Supabase</span>
-          <button id="btn-copy-sql" class="text-[11px] font-bold bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg">Copiar SQL</button>
-        </div>
-        <pre id="supabase-sql" class="text-[10px] leading-relaxed overflow-x-auto text-emerald-300 font-mono">-- Ejecuta esto en el SQL Editor de Supabase
+    const SQL_SCHEMA = `-- Ejecuta esto en el SQL Editor de Supabase
 create table if not exists public.empleados (
   id text primary key,
   nombre text not null,
-  created_at timestamptz default now()
+  activo boolean default true,
+  creado_en timestamptz default now()
 );
 
 create table if not exists public.tareas (
   id text primary key,
   titulo text not null,
-  descripcion text default '',
+  seccion text default 'General',
   urgente boolean default false,
   diaria boolean default false,
-  registrada boolean default false,
-  estado text default 'pendiente', -- 'pendiente' | 'en_proceso' | 'completada'
-  responsable text default '',
-  hora_completada text default '',
-  nota text default '',
-  foto_base64 text default '',
-  created_at timestamptz default now()
+  estado text default 'pendiente',
+  asignado_a text,
+  completado_por text,
+  completado_en timestamptz,
+  nota text,
+  foto_url text,
+  registrada_por_empleado boolean default false,
+  creado_en timestamptz default now()
 );
 
 create table if not exists public.historial_tareas (
   id text primary key,
-  tarea_id text not null,
+  tarea_id text,
   titulo text not null,
   empleado text not null,
-  fecha_hora timestamptz default now(),
-  nota text default '',
-  es_urgente boolean default false,
-  es_diaria boolean default false
+  urgente boolean default false,
+  registrada_por_empleado boolean default false,
+  nota text,
+  completado_en timestamptz default now()
 );
 
--- Permitir acceso rápido desde la app (ajustar según seguridad deseada)
-alter table public.empleados enable row level security;
-alter table public.tareas enable row level security;
-alter table public.historial_tareas enable row level security;
+alter table public.empleados disable row level security;
+alter table public.tareas disable row level security;
+alter table public.historial_tareas disable row level security;`;
 
-create policy "Acceso publico empleados" on public.empleados for all using (true) with check (true);
-create policy "Acceso publico tareas" on public.tareas for all using (true) with check (true);
-create policy "Acceso publico historial" on public.historial_tareas for all using (true) with check (true);</pre>
-      </div>
-    </div>
-  </div>
+    // =========================================================
+    // ESTADO GLOBAL
+    // =========================================================
+    const STORAGE_KEY = 'suma_tareas_app_v2';
+    let supabaseClient = null;
+    let realtimeChannel = null;
+    let undoInterval = null;
+    let undoPayload = null;
 
-  <!-- 9. MODAL: RANKING Y ESTADÍSTICAS (Solo Encargado) -->
-  <div id="modal-ranking" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[92vh] flex flex-col">
-      <!-- Cabecera -->
-      <div class="flex items-center justify-between mb-3 shrink-0">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">🏆 Ranking y Estadísticas</h2>
-          <p class="text-xs text-slate-500">Registro histórico permanente de tareas hechas</p>
-        </div>
-        <button data-close="modal-ranking" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
+    const state = {
+      config: { ...DEFAULT_CONFIG },
+      employees: [],
+      tasks: [],
+      history: [],
+      avisoDia: '',
+      activeTab: 'pendiente',
+      completedFilter: 'hoy',
+      isManager: false,
+      viewMode: 'mobile', // 'mobile' | 'pc'
+      connected: false
+    };
 
-      <!-- Filtro de periodo -->
-      <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-3 shrink-0">
-        <button data-period="hoy" class="period-btn py-2 rounded-xl text-xs font-bold transition bg-white text-slate-900 shadow-sm">Hoy</button>
-        <button data-period="semana" class="period-btn py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900">Semana</button>
-        <button data-period="mes" class="period-btn py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900">Mes</button>
-        <button data-period="todo" class="period-btn py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900">Todo</button>
-      </div>
+    // =========================================================
+    // UTILIDADES
+    // =========================================================
+    const uid = (prefix = 'id') => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-      <!-- Tarjetas resumen -->
-      <div class="grid grid-cols-2 gap-2.5 mb-3 shrink-0">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
-          <span class="text-[11px] font-bold text-emerald-700 uppercase tracking-wide block">Total completadas</span>
-          <span id="stat-total-tasks" class="text-2xl font-black text-emerald-900">0</span>
-        </div>
-        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 min-w-0">
-          <span class="text-[11px] font-bold text-amber-700 uppercase tracking-wide block">🥇 Líder</span>
-          <span id="stat-top-employee" class="text-lg font-black text-amber-900 truncate block">—</span>
-        </div>
-      </div>
+    function formatTodayLabel() {
+      const s = new Date().toLocaleDateString('es-ES', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
 
-      <!-- Sub-pestañas: Ranking vs Historial -->
-      <div class="flex gap-2 mb-3 shrink-0">
-        <button id="subtab-ranking" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white">Clasificación</button>
-        <button id="subtab-history" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600">Detalle historial</button>
-      </div>
+    function isToday(iso) {
+      if (!iso) return false;
+      const d = new Date(iso);
+      const n = new Date();
+      return d.getFullYear() === n.getFullYear() &&
+             d.getMonth() === n.getMonth() &&
+             d.getDate() === n.getDate();
+    }
 
-      <!-- Contenido desplazable -->
-      <div class="overflow-y-auto flex-1 pr-1 space-y-2.5">
-        <div id="ranking-list" class="space-y-2.5"></div>
-        <div id="history-log-list" class="space-y-2 hidden"></div>
-      </div>
+    function formatTime(iso) {
+      if (!iso) return '';
+      return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
 
-      <!-- Botones inferiores: Exportar CSV / Reiniciar historial -->
-      <div class="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-slate-100 shrink-0">
-        <button id="btn-export-csv" class="py-2.5 px-3 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition">
-          <span>📥</span> Exportar CSV
-        </button>
-        <button id="btn-clear-history" class="py-2.5 px-3 rounded-2xl bg-red-50 hover:bg-red-100 text-suma-red border border-red-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
-          <span>🗑️</span> Reiniciar historial
-        </button>
-      </div>
-    </div>
-  </div>
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
-  <!-- 7. MODAL: CONFIRMACIÓN PERSONALIZADA (sin alert/confirm) -->
-  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl animate-slide-up text-center">
-      <div id="confirm-icon" class="text-4xl mb-2">⚠️</div>
-      <h3 id="confirm-title" class="text-lg font-extrabold text-slate-900">¿Estás seguro?</h3>
-      <p id="confirm-message" class="text-sm text-slate-600 mt-1 mb-5"></p>
-      <div class="grid grid-cols-2 gap-2">
-        <button id="btn-confirm-cancel" class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 text-sm">Cancelar</button>
-        <button id="btn-confirm-ok" class="py-3 rounded-2xl bg-suma-red hover:bg-suma-darkred font-bold text-white text-sm shadow">Sí, continuar</button>
-      </div>
-    </div>
-  </div>
+    function showToast(msg, ms = 2600) {
+      const el = document.getElementById('info-toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), ms);
+    }
 
-  <!-- 8. MODAL: VISOR DE FOTO AMPLIADA -->
-  <div id="modal-photo-viewer" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center p-4" data-close="modal-photo-viewer">
-    <button data-close="modal-photo-viewer" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white font-bold text-lg flex items-center justify-center">✕</button>
-    <img id="viewer-img" src="" alt="Foto ampliada" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain" />
-  </div>
+    // =========================================================
+    // MODAL
+    // =========================================================
+    function openModal(title, html) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
 
-  <!-- 10. MODAL: EDITAR AVISO DEL DÍA (Encargado) -->
-  <div id="modal-notice" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl animate-slide-up">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-extrabold text-slate-900">📢 Aviso del día</h2>
-        <button data-close="modal-notice" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
-      <p class="text-xs text-slate-500 mb-3">Este mensaje aparecerá en amarillo arriba del todo para todos los empleados.</p>
-      <textarea
-        id="input-daily-notice"
-        rows="3"
-        placeholder="Ej. Hoy viene el camión de congelado a las 11:00..."
-        class="w-full rounded-2xl border-2 border-amber-300 focus:border-amber-500 focus:outline-none p-3 text-sm font-medium bg-amber-50/40"
-      ></textarea>
-      <div class="grid grid-cols-3 gap-2 mt-4">
-        <button data-close="modal-notice" class="col-span-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-700 text-sm">Cancelar</button>
-        <button id="btn-save-notice" class="col-span-2 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-sm shadow">Guardar aviso</button>
-      </div>
-    </div>
-  </div>
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+      document.getElementById('modal-body').innerHTML = '';
+    }
 
-  <!-- 11. MODAL: PARTE DIARIO POR WHATSAPP (Encargado) -->
-  <div id="modal-whatsapp" class="fixed inset-0 z-40 hidden bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[90vh] flex flex-col">
-      <div class="flex items-center justify-between mb-3 shrink-0">
-        <div>
-          <h2 class="text-lg font-extrabold text-slate-900">💬 Parte Diario (WhatsApp)</h2>
-          <p class="text-xs text-slate-500">Resumen automático listo para enviar o copiar</p>
-        </div>
-        <button data-close="modal-whatsapp" class="w-9 h-9 rounded-full bg-slate-100 text-slate-500 font-bold flex items-center justify-center">✕</button>
-      </div>
-      <textarea
-        id="whatsapp-preview-text"
-        rows="11"
-        readonly
-        class="w-full rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs font-mono leading-relaxed text-slate-800 focus:outline-none flex-1"
-      ></textarea>
-      <div class="grid grid-cols-2 gap-2.5 mt-4 shrink-0">
-        <button id="btn-copy-whatsapp" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm flex items-center justify-center gap-1.5 transition">
-          <span>📋</span> Copiar texto
-        </button>
-        <a
-          id="btn-send-whatsapp-link"
-          href="https://wa.me/"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition"
-        >
-          <span>📲</span> Abrir WhatsApp
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
-  <script>
-    (function () {
-      'use strict';
-
-      // ---------- CLAVES DE LOCALSTORAGE ----------
-      const STORAGE_KEYS = {
-        TASKS: 'suma_tareas_v1',
-        EMPLOYEES: 'suma_empleados_v1',
-        HISTORY: 'suma_historial_v1',
-        NOTICE: 'suma_daily_notice_v1',
-        VIEW_MODE: 'suma_view_mode',
-        PIN: 'suma_manager_pin_v1',
-        SB_URL: 'suma_supabase_url_v1',
-        SB_KEY: 'suma_supabase_key_v1',
-      };
-
-      // ---------- CONFIGURACIÓN POR DEFECTO (INCRUSTADA) ----------
-      const DEFAULT_CONFIG = {
-        PIN: '2257',
-        SB_URL: 'https://kttaejrcuwqfxzjzywxh.supabase.co',
-        SB_KEY: 'sb_publishable_A5ESDS-67Jp3CjEeyPEYjA_q4CFa5lX',
-      };
-
-      const DEFAULT_EMPLOYEES = [
-        { id: 'emp-1', nombre: 'Ana' },
-        { id: 'emp-2', nombre: 'Carlos' },
-        { id: 'emp-3', nombre: 'Lucía' },
-        { id: 'emp-4', nombre: 'Miguel' },
-      ];
-
-      const DEFAULT_TASKS = [
-        {
-          id: 't-1',
-          titulo: 'Reponer estantería de agua',
-          descripcion: 'Revisar packs de 1.5L y garrafas de 5L',
-          urgente: true,
-          diaria: true,
-          registrada: false,
-          estado: 'pendiente',
-          responsable: '',
-          hora_completada: '',
-          nota: '',
-          foto_base64: '',
-        },
-        {
-          id: 't-2',
-          titulo: 'Revisar caducidades de lácteos',
-          descripcion: 'Retirar yogures y leche próximos a caducar',
-          urgente: false,
-          diaria: true,
-          registrada: false,
-          estado: 'pendiente',
-          responsable: '',
-          hora_completada: '',
-          nota: '',
-          foto_base64: '',
-        },
-        {
-          id: 't-5',
-          titulo: 'Recuento y orden de bolsas en caja',
-          descripcion: '',
-          urgente: false,
-          diaria: true,
-          registrada: false,
-          estado: 'completada',
-          responsable: 'Ana',
-          hora_completada: '09:30',
-          fecha_completada: getTodayDateKey(),
-          nota: 'Hecho, pero falta pedir más bolsas medianas para el próximo camión.',
-          foto_base64: '',
-        },
-      ];
-
-      // ---------- UTILIDADES ----------
-      const $ = (id) => document.getElementById(id);
-
-      function generateId(prefix = 'id') {
-        return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      }
-
-      function getCurrentTimeHHMM() {
-        const now = new Date();
-        return now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-      }
-
-      function getTodayDateKey() {
-        const d = new Date();
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
-      }
-
-      function isTaskCompletedToday(task) {
-        if (task.fecha_completada) {
-          return task.fecha_completada === getTodayDateKey();
+    // =========================================================
+    // ALMACENAMIENTO LOCAL
+    // =========================================================
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.config = {
+            supabaseUrl: parsed.config?.supabaseUrl || DEFAULT_CONFIG.supabaseUrl,
+            supabaseKey: parsed.config?.supabaseKey || DEFAULT_CONFIG.supabaseKey,
+            pin: parsed.config?.pin || DEFAULT_CONFIG.pin
+          };
+          state.employees = Array.isArray(parsed.employees) && parsed.employees.length ? parsed.employees : [...DEFAULT_EMPLOYEES];
+          state.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : [...DEFAULT_TASKS];
+          state.history = Array.isArray(parsed.history) ? parsed.history : [];
+          state.avisoDia = parsed.avisoDia || '';
+        } else {
+          state.config = { ...DEFAULT_CONFIG };
+          state.employees = [...DEFAULT_EMPLOYEES];
+          state.tasks = [...DEFAULT_TASKS];
+          state.history = [];
+          state.avisoDia = '';
         }
-        // Si es una tarea antigua sin fecha_completada guardada, se considera de hoy
+      } catch (e) {
+        state.config = { ...DEFAULT_CONFIG };
+        state.employees = [...DEFAULT_EMPLOYEES];
+        state.tasks = [...DEFAULT_TASKS];
+      }
+      const savedView = localStorage.getItem('suma_view_mode');
+      state.viewMode = savedView === 'pc' ? 'pc' : 'mobile';
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        config: state.config,
+        employees: state.employees,
+        tasks: state.tasks,
+        history: state.history,
+        avisoDia: state.avisoDia
+      }));
+    }
+
+    // =========================================================
+    // SUPABASE
+    // =========================================================
+    function updateConnBadge(connected, label) {
+      state.connected = connected;
+      const dot = document.getElementById('conn-dot');
+      const text = document.getElementById('conn-text');
+      if (connected) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-300 inline-block';
+        text.textContent = label || 'Supabase en vivo';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-300 inline-block';
+        text.textContent = label || 'Modo Local';
+      }
+    }
+
+    async function connectSupabase() {
+      const url = (state.config.supabaseUrl || '').trim();
+      const key = (state.config.supabaseKey || '').trim();
+      if (!url || !key || !window.supabase) {
+        updateConnBadge(false, 'Modo Local');
+        return false;
+      }
+
+      try {
+        if (realtimeChannel && supabaseClient) {
+          supabaseClient.removeChannel(realtimeChannel);
+          realtimeChannel = null;
+        }
+        supabaseClient = window.supabase.createClient(url, key);
+
+        const [empRes, taskRes, histRes] = await Promise.all([
+          supabaseClient.from('empleados').select('*').order('nombre'),
+          supabaseClient.from('tareas').select('*').order('creado_en', { ascending: false }),
+          supabaseClient.from('historial_tareas').select('*').order('completado_en', { ascending: false })
+        ]);
+
+        if (empRes.error || taskRes.error || histRes.error) {
+          console.error('Supabase error:', empRes.error || taskRes.error || histRes.error);
+          updateConnBadge(false, 'Modo Local');
+          showToast('No se pudo conectar a Supabase; usando modo local', 3500);
+          return false;
+        }
+
+        state.employees = empRes.data || [];
+        state.tasks = taskRes.data || [];
+        state.history = histRes.data || [];
+        saveLocal();
+        updateConnBadge(true, 'Supabase en vivo');
+        subscribeRealtime();
+        renderAll();
         return true;
+      } catch (err) {
+        console.error('Supabase exception:', err);
+        updateConnBadge(false, 'Modo Local');
+        showToast('Error al conectar a Supabase; usando modo local', 3500);
+        return false;
       }
+    }
 
-      function renderCurrentDate() {
-        const now = new Date();
-        const formatted = now.toLocaleDateString('es-ES', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        });
-        const labelEl = $('current-date-label');
-        if (labelEl) {
-          labelEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
-        }
+    function subscribeRealtime() {
+      if (!supabaseClient) return;
+      realtimeChannel = supabaseClient
+        .channel('suma-realtime-all')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas' }, () => refreshFromSupabase())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'empleados' }, () => refreshFromSupabase())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_tareas' }, () => refreshFromSupabase())
+        .subscribe();
+    }
+
+    async function refreshFromSupabase() {
+      if (!supabaseClient || !state.connected) return;
+      const [empRes, taskRes, histRes] = await Promise.all([
+        supabaseClient.from('empleados').select('*').order('nombre'),
+        supabaseClient.from('tareas').select('*').order('creado_en', { ascending: false }),
+        supabaseClient.from('historial_tareas').select('*').order('completado_en', { ascending: false })
+      ]);
+      if (!empRes.error) state.employees = empRes.data || [];
+      if (!taskRes.error) state.tasks = taskRes.data || [];
+      if (!histRes.error) state.history = histRes.data || [];
+      saveLocal();
+      renderAll();
+    }
+
+    async function dbUpsertTask(task) {
+      const idx = state.tasks.findIndex(t => t.id === task.id);
+      if (idx >= 0) state.tasks[idx] = task; else state.tasks.unshift(task);
+      saveLocal();
+      renderAll();
+      if (state.connected && supabaseClient) {
+        const { error } = await supabaseClient.from('tareas').upsert(task);
+        if (error) showToast('Error guardando tarea en nube');
       }
+    }
 
-      function escapeHTML(str = '') {
-        return String(str)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
+    async function dbDeleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveLocal();
+      renderAll();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('tareas').delete().eq('id', id);
       }
+    }
 
-      let toastTimer = null;
-      function showToast(message) {
-        const toast = $('toast');
-        toast.textContent = message;
-        toast.classList.remove('hidden');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    async function dbUpsertEmployee(emp) {
+      const idx = state.employees.findIndex(e => e.id === emp.id);
+      if (idx >= 0) state.employees[idx] = emp; else state.employees.push(emp);
+      state.employees.sort((a, b) => a.nombre.localeCompare(b.nombre));
+      saveLocal();
+      renderAll();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('empleados').upsert(emp);
       }
+    }
 
-      // ---------- TOAST DE DESHACER (10 SEGUNDOS) ----------
-      let undoInterval = null;
-      let undoEndTime = 0;
-
-      function hideUndoToast() {
-        clearInterval(undoInterval);
-        undoInterval = null;
-        state.undoPayload = null;
-        $('undo-toast').classList.add('hidden');
+    async function dbDeleteEmployee(id) {
+      state.employees = state.employees.filter(e => e.id !== id);
+      saveLocal();
+      renderAll();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('empleados').delete().eq('id', id);
       }
+    }
 
-      function showUndoToast(payload) {
-        clearInterval(undoInterval);
-        state.undoPayload = payload;
-        const DURATION_MS = 10000;
-        undoEndTime = Date.now() + DURATION_MS;
-
-        $('undo-toast-text').textContent = `Guardado a nombre de ${payload.empleado}`;
-        $('undo-countdown').textContent = '10';
-        $('undo-progress-bar').style.width = '100%';
-        $('undo-toast').classList.remove('hidden');
-
-        undoInterval = setInterval(() => {
-          const remaining = undoEndTime - Date.now();
-          if (remaining <= 0) {
-            hideUndoToast();
-            return;
-          }
-          const secs = Math.ceil(remaining / 1000);
-          const pct = Math.max(0, (remaining / DURATION_MS) * 100);
-          $('undo-countdown').textContent = String(secs);
-          $('undo-progress-bar').style.width = `${pct}%`;
-        }, 100);
+    async function dbInsertHistory(entry) {
+      state.history.unshift(entry);
+      saveLocal();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('historial_tareas').insert(entry);
       }
+    }
 
-      let state = {
-        tasks: [],
-        employees: [],
-        history: [],
-        dailyNotice: '',
-        activeTab: 'pendiente', // 'pendiente' | 'en_proceso' | 'completada'
-        completedFilter: 'hoy', // 'hoy' | 'todas'
-        viewMode: 'mobile', // 'mobile' | 'pc' (solo se aplica si isManager === true)
-        rankingPeriod: 'hoy', // 'hoy' | 'semana' | 'mes' | 'todo'
-        rankingView: 'ranking', // 'ranking' | 'history'
-        isManager: false,
-        pin: DEFAULT_CONFIG.PIN,
-        sbUrl: DEFAULT_CONFIG.SB_URL,
-        sbKey: DEFAULT_CONFIG.SB_KEY,
-        sbClient: null,
-        selectedTaskId: null,
-        selectedEmployeeName: '',
-        pendingPhotoBase64: '',
-        selfLogEmployeeName: '',
-        selfLogPhotoBase64: '',
-        undoPayload: null,
-      };
-
-      function openModal(id) {
-        const el = $(id);
-        if (el) el.classList.remove('hidden');
+    async function dbDeleteHistory(id) {
+      state.history = state.history.filter(h => h.id !== id);
+      saveLocal();
+      if (state.connected && supabaseClient) {
+        await supabaseClient.from('historial_tareas').delete().eq('id', id);
       }
+    }
 
-      function closeModal(id) {
-        const el = $(id);
-        if (el) el.classList.add('hidden');
-      }
+    // =========================================================
+    // DESHACER (10 segundos)
+    // =========================================================
+    function startUndoToast(label, payload) {
+      clearInterval(undoInterval);
+      undoPayload = payload;
+      let remaining = 10;
+      document.getElementById('undo-toast-text').textContent = label;
+      document.getElementById('undo-timer').textContent = remaining;
+      document.getElementById('undo-toast').classList.remove('hidden');
 
-      function askConfirm({ title = '¿Estás seguro?', message = '', icon = '⚠️' } = {}) {
-        return new Promise((resolve) => {
-          $('confirm-icon').textContent = icon;
-          $('confirm-title').textContent = title;
-          $('confirm-message').textContent = message;
-          openModal('modal-confirm');
-
-          const cleanup = () => {
-            closeModal('modal-confirm');
-            $('btn-confirm-ok').onclick = null;
-            $('btn-confirm-cancel').onclick = null;
-          };
-
-          $('btn-confirm-ok').onclick = () => {
-            cleanup();
-            resolve(true);
-          };
-          $('btn-confirm-cancel').onclick = () => {
-            cleanup();
-            resolve(false);
-          };
-        });
-      }
-
-      // Comprimir imagen a base64 ligero (máx 800px) para no saturar localStorage
-      function compressImageFile(file) {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-              const MAX_DIM = 800;
-              let { width, height } = img;
-              if (width > MAX_DIM || height > MAX_DIM) {
-                if (width > height) {
-                  height = Math.round((height * MAX_DIM) / width);
-                  width = MAX_DIM;
-                } else {
-                  width = Math.round((width * MAX_DIM) / height);
-                  height = MAX_DIM;
-                }
-              }
-              const canvas = document.createElement('canvas');
-              canvas.width = width;
-              canvas.height = height;
-              const ctx = canvas.getContext('2d');
-              ctx.drawImage(img, 0, 0, width, height);
-              resolve(canvas.toDataURL('image/jpeg', 0.7));
-            };
-            img.onerror = reject;
-            img.src = e.target.result;
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-      }
-
-      // ---------- PERSISTENCIA LOCAL + SUPABASE ----------
-      function saveLocal() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
-          localStorage.setItem(STORAGE_KEYS.EMPLOYEES, JSON.stringify(state.employees));
-          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
-          localStorage.setItem(STORAGE_KEYS.NOTICE, state.dailyNotice || '');
-          localStorage.setItem(STORAGE_KEYS.VIEW_MODE, state.viewMode || 'mobile');
-          localStorage.setItem(STORAGE_KEYS.PIN, state.pin || DEFAULT_CONFIG.PIN);
-          localStorage.setItem(STORAGE_KEYS.SB_URL, state.sbUrl || '');
-          localStorage.setItem(STORAGE_KEYS.SB_KEY, state.sbKey || '');
-        } catch (err) {
-          console.error('Error guardando en localStorage:', err);
-        }
-      }
-
-      function loadLocal() {
-        try {
-          const savedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
-          const savedEmps = localStorage.getItem(STORAGE_KEYS.EMPLOYEES);
-          const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
-          state.tasks = savedTasks ? JSON.parse(savedTasks) : [...DEFAULT_TASKS];
-          state.employees = savedEmps ? JSON.parse(savedEmps) : [...DEFAULT_EMPLOYEES];
-          state.dailyNotice = localStorage.getItem(STORAGE_KEYS.NOTICE) || '';
-          const savedViewMode = localStorage.getItem(STORAGE_KEYS.VIEW_MODE);
-          state.viewMode = savedViewMode === 'pc' ? 'pc' : 'mobile';
-          if (savedHistory) {
-            state.history = JSON.parse(savedHistory);
-          } else {
-            // Sembrar historial inicial con la tarea completada de ejemplo
-            const nowIso = new Date().toISOString();
-            state.history = [
-              {
-                id: 'hist-init-1',
-                tarea_id: 't-5',
-                titulo: 'Recuento y orden de bolsas en caja',
-                empleado: 'Ana',
-                fecha_hora: nowIso,
-                nota: 'Hecho, pero falta pedir más bolsas medianas para el próximo camión.',
-                es_urgente: false,
-                es_diaria: true,
-              },
-            ];
-          }
-          state.pin = localStorage.getItem(STORAGE_KEYS.PIN) || DEFAULT_CONFIG.PIN;
-          state.sbUrl = localStorage.getItem(STORAGE_KEYS.SB_URL) || DEFAULT_CONFIG.SB_URL;
-          state.sbKey = localStorage.getItem(STORAGE_KEYS.SB_KEY) || DEFAULT_CONFIG.SB_KEY;
-        } catch (err) {
-          state.tasks = [...DEFAULT_TASKS];
-          state.employees = [...DEFAULT_EMPLOYEES];
-          state.history = [];
-          state.pin = DEFAULT_CONFIG.PIN;
-          state.sbUrl = DEFAULT_CONFIG.SB_URL;
-          state.sbKey = DEFAULT_CONFIG.SB_KEY;
-        }
-      }
-
-      function loadLocal() {
-        try {
-          const savedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
-          const savedEmps = localStorage.getItem(STORAGE_KEYS.EMPLOYEES);
-          const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
-          state.tasks = savedTasks ? JSON.parse(savedTasks) : [...DEFAULT_TASKS];
-          state.employees = savedEmps ? JSON.parse(savedEmps) : [...DEFAULT_EMPLOYEES];
-          state.dailyNotice = localStorage.getItem(STORAGE_KEYS.NOTICE) || '';
-          const savedViewMode = localStorage.getItem(STORAGE_KEYS.VIEW_MODE);
-          state.viewMode = savedViewMode === 'pc' ? 'pc' : 'mobile';
-          if (savedHistory) {
-            state.history = JSON.parse(savedHistory);
-          } else {
-            // Sembrar historial inicial con la tarea completada de ejemplo
-            const nowIso = new Date().toISOString();
-            state.history = [
-              {
-                id: 'hist-init-1',
-                tarea_id: 't-5',
-                titulo: 'Recuento y orden de bolsas en caja',
-                empleado: 'Ana',
-                fecha_hora: nowIso,
-                nota: 'Hecho, pero falta pedir más bolsas medianas para el próximo camión.',
-                es_urgente: false,
-                es_diaria: true,
-              },
-            ];
-          }
-          state.pin = localStorage.getItem(STORAGE_KEYS.PIN) || '1234';
-          state.sbUrl = localStorage.getItem(STORAGE_KEYS.SB_URL) || '';
-          state.sbKey = localStorage.getItem(STORAGE_KEYS.SB_KEY) || '';
-        } catch (err) {
-          state.tasks = [...DEFAULT_TASKS];
-          state.employees = [...DEFAULT_EMPLOYEES];
-          state.history = [];
-        }
-      }
-
-      function updateSyncBadge(connected, label) {
-        const dot = $('sync-dot');
-        const text = $('sync-label');
-        if (connected) {
-          dot.className = 'w-2 h-2 rounded-full bg-emerald-300 inline-block';
-          text.textContent = label || 'Supabase en vivo';
+      undoInterval = setInterval(() => {
+        remaining--;
+        if (remaining <= 0) {
+          clearInterval(undoInterval);
+          undoPayload = null;
+          document.getElementById('undo-toast').classList.add('hidden');
         } else {
-          dot.className = 'w-2 h-2 rounded-full bg-amber-300 inline-block';
-          text.textContent = label || 'Modo Local';
+          document.getElementById('undo-timer').textContent = remaining;
         }
+      }, 1000);
+    }
+
+    async function executeUndo() {
+      if (!undoPayload) return;
+      clearInterval(undoInterval);
+      document.getElementById('undo-toast').classList.add('hidden');
+      const { prevTask, historyId } = undoPayload;
+      undoPayload = null;
+      if (historyId) await dbDeleteHistory(historyId);
+      if (prevTask) await dbUpsertTask(prevTask);
+      showToast('Acción deshecha');
+    }
+
+    // =========================================================
+    // RENDERIZADO
+    // =========================================================
+    function applyLayoutMode() {
+      const isPC = state.isManager && state.viewMode === 'pc';
+      const headerInner = document.getElementById('header-inner');
+      const managerBarInner = document.getElementById('manager-bar-inner');
+      const mainContainer = document.getElementById('main-container');
+      const mobileTabs = document.getElementById('mobile-tabs');
+      const listMobile = document.getElementById('task-list-mobile');
+      const listKanban = document.getElementById('task-list-kanban');
+      const completedFilterBar = document.getElementById('completed-filter-bar');
+      const toggleBtn = document.getElementById('btn-toggle-view');
+
+      if (isPC) {
+        headerInner.classList.replace('max-w-lg', 'max-w-7xl');
+        managerBarInner.classList.replace('max-w-lg', 'max-w-7xl');
+        mainContainer.classList.replace('max-w-lg', 'max-w-7xl');
+        mobileTabs.classList.add('hidden');
+        listMobile.classList.add('hidden');
+        completedFilterBar.classList.add('hidden');
+        listKanban.classList.remove('hidden');
+        toggleBtn.textContent = '📱 Modo Móvil';
+      } else {
+        headerInner.classList.replace('max-w-7xl', 'max-w-lg');
+        managerBarInner.classList.replace('max-w-7xl', 'max-w-lg');
+        mainContainer.classList.replace('max-w-7xl', 'max-w-lg');
+        mobileTabs.classList.remove('hidden');
+        listMobile.classList.remove('hidden');
+        listKanban.classList.add('hidden');
+        completedFilterBar.classList.toggle('hidden', state.activeTab !== 'completada');
+        toggleBtn.textContent = '💻 Modo PC';
+      }
+    }
+
+    function filterTasksByStatus(status) {
+      let list = state.tasks.filter(t => t.estado === status);
+      if (status === 'completada' && state.completedFilter === 'hoy') {
+        list = list.filter(t => isToday(t.completado_en));
+      }
+      return list.sort((a, b) => {
+        if (status !== 'completada') {
+          if (!!a.urgente !== !!b.urgente) return a.urgente ? -1 : 1;
+        }
+        return new Date(b.completado_en || b.creado_en || 0) - new Date(a.completado_en || a.creado_en || 0);
+      });
+    }
+
+    function renderTaskCard(task) {
+      const isDone = task.estado === 'completada';
+      const isProc = task.estado === 'en_proceso';
+      const borderClass = task.urgente && !isDone ? 'border-red-300 bg-red-50/40' : isDone ? 'border-emerald-200 bg-emerald-50/30' : 'border-gray-200 bg-white';
+
+      const badges = [];
+      if (task.urgente) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#c8102e] text-white">URGENTE</span>');
+      if (task.diaria) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">DIARIA</span>');
+      if (task.seccion) badges.push(`<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-600">${escapeHtml(task.seccion)}</span>`);
+      if (task.registrada_por_empleado) badges.push('<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">EXTRA</span>');
+
+      let meta = '';
+      if (isProc && task.asignado_a) {
+        meta = `<div class="text-xs font-semibold text-amber-700 mt-1.5">🔧 En ello: ${escapeHtml(task.asignado_a)}</div>`;
+      } else if (isDone) {
+        meta = `<div class="text-xs font-semibold text-emerald-700 mt-1.5">✅ Hecha por ${escapeHtml(task.completado_por || 'Empleado')}${task.completado_en ? ' · ' + formatTime(task.completado_en) : ''}</div>`;
       }
 
-      async function initSupabase() {
-        state.sbClient = null;
-        if (!state.sbUrl || !state.sbKey || !window.supabase) {
-          updateSyncBadge(false, 'Modo Local');
-          return;
-        }
-        try {
-          state.sbClient = window.supabase.createClient(state.sbUrl, state.sbKey);
-          const [
-            { data: tData, error: tErr },
-            { data: eData, error: eErr },
-            { data: hData },
-          ] = await Promise.all([
-            state.sbClient.from('tareas').select('*').order('created_at', { ascending: false }),
-            state.sbClient.from('empleados').select('*').order('nombre', { ascending: true }),
-            state.sbClient.from('historial_tareas').select('*').order('fecha_hora', { ascending: false }),
-          ]);
-          if (tErr || eErr) throw (tErr || eErr);
-
-          if (Array.isArray(tData)) state.tasks = tData;
-          if (Array.isArray(eData) && eData.length > 0) state.employees = eData;
-          if (Array.isArray(hData)) state.history = hData;
-          saveLocal();
-          renderAll();
-          updateSyncBadge(true, 'Supabase en vivo');
-
-          // Suscripción en tiempo real
-          state.sbClient
-            .channel('suma-realtime')
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas' }, async () => {
-              const { data } = await state.sbClient.from('tareas').select('*').order('created_at', { ascending: false });
-              if (Array.isArray(data)) {
-                state.tasks = data;
-                saveLocal();
-                renderAll();
-              }
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'empleados' }, async () => {
-              const { data } = await state.sbClient.from('empleados').select('*').order('nombre', { ascending: true });
-              if (Array.isArray(data)) {
-                state.employees = data;
-                saveLocal();
-                renderAll();
-              }
-            })
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_tareas' }, async () => {
-              const { data } = await state.sbClient.from('historial_tareas').select('*').order('fecha_hora', { ascending: false });
-              if (Array.isArray(data)) {
-                state.history = data;
-                saveLocal();
-                if (!$('modal-ranking').classList.contains('hidden')) renderRankingModal();
-              }
-            })
-            .subscribe();
-        } catch (err) {
-          console.error('Error conectando con Supabase:', err);
-          state.sbClient = null;
-          updateSyncBadge(false, 'Modo Local (revisar DB)');
-          showToast('No se pudo conectar a Supabase; usando modo local');
-        }
-      }
-
-      async function syncUpsertTask(task) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('tareas').upsert(task);
-        } catch (e) {
-          console.error('Error sync tarea:', e);
-        }
-      }
-
-      async function syncDeleteTask(taskId) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('tareas').delete().eq('id', taskId);
-        } catch (e) {
-          console.error('Error borrando tarea:', e);
-        }
-      }
-
-      async function syncUpsertEmployee(emp) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('empleados').upsert(emp);
-        } catch (e) {
-          console.error('Error sync empleado:', e);
-        }
-      }
-
-      async function syncDeleteEmployee(empId) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('empleados').delete().eq('id', empId);
-        } catch (e) {
-          console.error('Error borrando empleado:', e);
-        }
-      }
-
-      async function syncInsertHistory(entry) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('historial_tareas').insert(entry);
-        } catch (e) {
-          console.error('Error sync historial:', e);
-        }
-      }
-
-      async function syncClearHistory() {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('historial_tareas').delete().neq('id', '');
-        } catch (e) {
-          console.error('Error limpiando historial en Supabase:', e);
-        }
-      }
-
-      async function syncDeleteHistoryEntry(histId) {
-        saveLocal();
-        if (!state.sbClient) return;
-        try {
-          await state.sbClient.from('historial_tareas').delete().eq('id', histId);
-        } catch (e) {
-          console.error('Error borrando registro del historial:', e);
-        }
-      }
-
-      // ---------- LÓGICA DE AVISO DEL DÍA ----------
-      function renderDailyNotice() {
-        const container = $('daily-notice-container');
-        const banner = $('daily-notice-banner');
-        const textEl = $('daily-notice-text');
-        const actionsEl = $('daily-notice-actions');
-        const addBtn = $('btn-add-notice');
-
-        const hasNotice = Boolean(state.dailyNotice && state.dailyNotice.trim());
-
-        if (hasNotice) {
-          container.classList.remove('hidden');
-          banner.classList.remove('hidden');
-          addBtn.classList.add('hidden');
-          textEl.textContent = state.dailyNotice;
-          if (state.isManager) {
-            actionsEl.classList.remove('hidden');
-          } else {
-            actionsEl.classList.add('hidden');
-          }
-        } else {
-          banner.classList.add('hidden');
-          actionsEl.classList.add('hidden');
-          if (state.isManager) {
-            container.classList.remove('hidden');
-            addBtn.classList.remove('hidden');
-          } else {
-            container.classList.add('hidden');
-            addBtn.classList.add('hidden');
-          }
-        }
-      }
-
-      // ---------- LÓGICA DE PARTE DIARIO POR WHATSAPP ----------
-      function generateWhatsAppReportText() {
-        const now = new Date();
-        const fechaLarga = now.toLocaleDateString('es-ES', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        });
-        const fechaCap = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1);
-
-        const completedToday = state.tasks.filter((t) => t.estado === 'completada' && isTaskCompletedToday(t));
-        const inProgress = state.tasks.filter((t) => t.estado === 'en_proceso');
-        const pending = state.tasks.filter((t) => t.estado === 'pendiente');
-        const extraToday = completedToday.filter((t) => t.registrada);
-
-        // Mini ranking del día usando el historial de hoy
-        const todayHistory = state.history.filter((h) => {
-          const d = new Date(h.fecha_hora);
-          return (
-            !isNaN(d.getTime()) &&
-            d.getFullYear() === now.getFullYear() &&
-            d.getMonth() === now.getMonth() &&
-            d.getDate() === now.getDate()
-          );
-        });
-        const rankingToday = computeRanking(todayHistory);
-
-        let lines = [];
-        lines.push(`📋 *Parte Diario - APP Tareas SUMA*`);
-        lines.push(`📅 ${fechaCap}`);
-        if (state.dailyNotice.trim()) {
-          lines.push(`📢 Aviso: ${state.dailyNotice.trim()}`);
-        }
-        lines.push('');
-        lines.push(`*RESUMEN:*`);
-        lines.push(`✅ Completadas hoy: ${completedToday.length}`);
-        lines.push(`📝 Registradas extra: ${extraToday.length}`);
-        lines.push(`⏳ En proceso: ${inProgress.length}`);
-        lines.push(`🔴 Pendientes: ${pending.length}`);
-
-        if (rankingToday.length > 0) {
-          lines.push('');
-          lines.push(`*🏆 RANKING DEL DÍA:*`);
-          const medals = ['🥇', '🥈', '🥉'];
-          rankingToday.forEach((emp, i) => {
-            lines.push(`${medals[i] || '•'} ${emp.nombre}: ${emp.total} ${emp.total === 1 ? 'tarea' : 'tareas'}`);
-          });
-        }
-
-        if (pending.length > 0) {
-          lines.push('');
-          lines.push(`*⚠️ TAREAS PENDIENTES:*`);
-          pending.forEach((t) => {
-            lines.push(`- ${t.urgente ? '🔥 ' : ''}${t.titulo}`);
-          });
-        }
-
-        return lines.join('\n');
-      }
-
-      // ---------- LÓGICA DE RANKING Y ESTADÍSTICAS ----------
-      function getFilteredHistory() {
-        const now = new Date();
-        return state.history
-          .filter((entry) => {
-            if (state.rankingPeriod === 'todo') return true;
-            const d = new Date(entry.fecha_hora);
-            if (isNaN(d.getTime())) return false;
-            if (state.rankingPeriod === 'hoy') {
-              return (
-                d.getFullYear() === now.getFullYear() &&
-                d.getMonth() === now.getMonth() &&
-                d.getDate() === now.getDate()
-              );
-            }
-            if (state.rankingPeriod === 'semana') {
-              const startOfWeek = new Date(now);
-              const day = startOfWeek.getDay() || 7; // lunes = 1
-              startOfWeek.setHours(0, 0, 0, 0);
-              startOfWeek.setDate(startOfWeek.getDate() - day + 1);
-              return d >= startOfWeek;
-            }
-            if (state.rankingPeriod === 'mes') {
-              return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-            }
-            return true;
-          })
-          .sort((a, b) => new Date(b.fecha_hora) - new Date(a.fecha_hora));
-      }
-
-      function computeRanking(filteredHistory) {
-        const statsMap = {};
-        filteredHistory.forEach((h) => {
-          const name = h.empleado || 'Sin nombre';
-          if (!statsMap[name]) {
-            statsMap[name] = { nombre: name, total: 0, urgentes: 0 };
-          }
-          statsMap[name].total += 1;
-          if (h.es_urgente) statsMap[name].urgentes += 1;
-        });
-        return Object.values(statsMap).sort((a, b) => b.total - a.total || b.urgentes - a.urgentes || a.nombre.localeCompare(b.nombre));
-      }
-
-      function renderRankingModal() {
-        // Actualizar botones de periodo
-        document.querySelectorAll('.period-btn').forEach((btn) => {
-          if (btn.dataset.period === state.rankingPeriod) {
-            btn.className = 'period-btn py-2 rounded-xl text-xs font-bold transition bg-white text-slate-900 shadow-sm';
-          } else {
-            btn.className = 'period-btn py-2 rounded-xl text-xs font-bold transition text-slate-600 hover:text-slate-900';
-          }
-        });
-
-        // Actualizar sub-pestañas
-        if (state.rankingView === 'ranking') {
-          $('subtab-ranking').className = 'flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white';
-          $('subtab-history').className = 'flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600';
-          $('ranking-list').classList.remove('hidden');
-          $('history-log-list').classList.add('hidden');
-        } else {
-          $('subtab-ranking').className = 'flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600';
-          $('subtab-history').className = 'flex-1 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white';
-          $('ranking-list').classList.add('hidden');
-          $('history-log-list').classList.remove('hidden');
-        }
-
-        const filtered = getFilteredHistory();
-        const ranking = computeRanking(filtered);
-        const maxCount = ranking.length > 0 ? ranking[0].total : 1;
-
-        $('stat-total-tasks').textContent = filtered.length;
-        $('stat-top-employee').textContent = ranking.length > 0 ? `${ranking[0].nombre} (${ranking[0].total})` : '—';
-
-        // Renderizar clasificación
-        const rankingEl = $('ranking-list');
-        if (ranking.length === 0) {
-          rankingEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No hay tareas completadas en este periodo.</div>`;
-        } else {
-          const medals = ['🥇', '🥈', '🥉'];
-          rankingEl.innerHTML = ranking
-            .map((emp, idx) => {
-              const pct = Math.max(6, Math.round((emp.total / maxCount) * 100));
-              const medal = medals[idx] || `<span class="text-xs font-black text-slate-500">#${idx + 1}</span>`;
-              const barColor = idx === 0 ? 'bg-amber-400' : idx === 1 ? 'bg-slate-400' : idx === 2 ? 'bg-orange-400' : 'bg-suma-red/80';
-              return `
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                  <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="text-lg w-7 text-center shrink-0">${medal}</span>
-                      <span class="font-extrabold text-slate-900 text-sm truncate">${escapeHTML(emp.nombre)}</span>
-                    </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      ${emp.urgentes > 0 ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-suma-red">🔥 ${emp.urgentes}</span>` : ''}
-                      <span class="text-sm font-black text-slate-900">${emp.total} <span class="text-xs font-semibold text-slate-500">${emp.total === 1 ? 'tarea' : 'tareas'}</span></span>
-                    </div>
-                  </div>
-                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
-                  </div>
-                </div>
-              `;
-            })
-            .join('');
-        }
-
-        // Renderizar historial detallado
-        const historyEl = $('history-log-list');
-        if (filtered.length === 0) {
-          historyEl.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No hay registros en este periodo.</div>`;
-        } else {
-          historyEl.innerHTML = filtered
-            .map((h) => {
-              const dt = new Date(h.fecha_hora);
-              const fechaStr = isNaN(dt.getTime())
-                ? ''
-                : dt.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-              return `
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-                  <div class="flex items-start justify-between gap-2">
-                    <span class="font-extrabold text-slate-900 text-sm leading-snug">${escapeHTML(h.titulo)}</span>
-                    <span class="text-[11px] font-semibold text-slate-500 shrink-0">${fechaStr}</span>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">✅ ${escapeHTML(h.empleado)}</span>
-                    ${h.es_urgente ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-suma-red font-bold">🔥 Urgente</span>` : ''}
-                    ${h.es_diaria ? `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-bold">🔁 Diaria</span>` : ''}
-                  </div>
-                  ${h.nota ? `<p class="mt-1.5 text-slate-600 bg-white border border-slate-200 rounded-xl p-2"><span class="font-bold">Nota:</span> ${escapeHTML(h.nota)}</p>` : ''}
-                </div>
-              `;
-            })
-            .join('');
-        }
-      }
-
-      // ---------- RENDERIZADO ----------
-      function applyViewMode() {
-        const isPcActive = state.isManager && state.viewMode === 'pc';
-        document.body.classList.toggle('pc-mode', isPcActive);
-
-        const icon = $('view-mode-icon');
-        const text = $('view-mode-text');
-        const btn = $('btn-toggle-view-mode');
-        if (icon && text && btn) {
-          if (state.viewMode === 'pc') {
-            icon.textContent = '📱';
-            text.textContent = 'Modo Móvil';
-            btn.className = 'flex-1 min-w-[115px] flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow whitespace-nowrap';
-          } else {
-            icon.textContent = '💻';
-            text.textContent = 'Modo PC';
-            btn.className = 'flex-1 min-w-[115px] flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs py-2.5 px-3 rounded-xl transition active:scale-95 shadow whitespace-nowrap';
-          }
-        }
-      }
-
-      function renderManagerUI() {
-        const btn = $('btn-manager-toggle');
-        const icon = $('manager-lock-icon');
-        const text = $('manager-lock-text');
-        const toolbar = $('manager-toolbar');
-
-        if (state.isManager) {
-          icon.textContent = '🔓';
-          text.textContent = 'Salir';
-          btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs shadow-sm transition active:scale-95 shrink-0 bg-slate-900 text-white border border-slate-700';
-          toolbar.classList.remove('hidden');
-        } else {
-          icon.textContent = '🔒';
-          text.textContent = 'Encargado';
-          btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl font-bold text-xs shadow-sm transition active:scale-95 shrink-0 bg-white/15 hover:bg-white/25 border border-white/30';
-          toolbar.classList.add('hidden');
-        }
-        applyViewMode();
-      }
-
-      function renderTabs() {
-        const completedAll = state.tasks.filter((t) => t.estado === 'completada');
-        const completedToday = completedAll.filter(isTaskCompletedToday);
-        const completedCount = state.completedFilter === 'hoy' ? completedToday.length : completedAll.length;
-
-        const counts = {
-          pendiente: state.tasks.filter((t) => t.estado === 'pendiente').length,
-          en_proceso: state.tasks.filter((t) => t.estado === 'en_proceso').length,
-          completada: completedCount,
-        };
-
-        ['pendiente', 'en_proceso', 'completada'].forEach((tab) => {
-          const badge = $(`badge-${tab}`);
-          if (badge) badge.textContent = counts[tab];
-          const kBadge = $(`kanban-badge-${tab}`);
-          if (kBadge) kBadge.textContent = counts[tab];
-        });
-
-        // Actualizar contadores en ambos filtros de completadas (móvil y PC)
-        $('comp-count-hoy').textContent = completedToday.length;
-        $('comp-count-todas').textContent = completedAll.length;
-        $('comp-count-hoy-pc').textContent = completedToday.length;
-        $('comp-count-todas-pc').textContent = completedAll.length;
-
-        document.querySelectorAll('.comp-filter-btn').forEach((btn) => {
-          if (btn.dataset.compFilter === state.completedFilter) {
-            btn.className = 'comp-filter-btn py-2 px-3 rounded-xl text-xs font-extrabold transition bg-emerald-600 text-white shadow-sm';
-          } else {
-            btn.className = 'comp-filter-btn py-2 px-3 rounded-xl text-xs font-extrabold transition text-slate-600 hover:bg-slate-50';
-          }
-        });
-
-        // Mostrar/ocultar barra de filtro móvil
-        const filterBar = $('completed-filter-bar-mobile');
-        if (state.activeTab === 'completada') {
-          filterBar.classList.remove('hidden');
-        } else {
-          filterBar.classList.add('hidden');
-        }
-
-        document.querySelectorAll('.tab-btn').forEach((btn) => {
-          const tab = btn.dataset.tab;
-          const badge = $(`badge-${tab}`);
-          if (tab === state.activeTab) {
-            btn.classList.add('border-suma-red', 'text-suma-red');
-            btn.classList.remove('border-transparent', 'text-slate-600');
-            badge.className = 'px-1.5 py-0.5 text-[11px] rounded-full bg-suma-red text-white min-w-[20px] text-center';
-          } else {
-            btn.classList.remove('border-suma-red', 'text-suma-red');
-            btn.classList.add('border-transparent', 'text-slate-600');
-            badge.className = 'px-1.5 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 min-w-[20px] text-center';
-          }
-        });
-      }
-
-      function buildTaskCardHTML(task) {
-        const isUrgent = Boolean(task.urgente);
-        const isDaily = Boolean(task.diaria);
-        const isSelfLogged = Boolean(task.registrada);
-        const cardBorder = isUrgent
-          ? 'border-l-[6px] border-l-suma-red border border-red-200 bg-white'
-          : 'border border-slate-200 bg-white';
-
-        const badgesHTML = `
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            ${isUrgent ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-red-100 text-suma-red">🔥 Urgente</span>` : ''}
-            ${isDaily ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-100">🔁 Diaria</span>` : ''}
-            ${isSelfLogged ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">📝 Registrada</span>` : ''}
+      let actions = '';
+      if (!isDone) {
+        actions = `
+          <div class="flex flex-wrap gap-2 mt-3">
+            ${!isProc ? `<button onclick="openStartTask('${task.id}')" class="flex-1 min-w-[110px] py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs">🔧 Empezar</button>` : ''}
+            <button onclick="openCompleteTask('${task.id}')" class="flex-1 min-w-[110px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">✅ Completar</button>
           </div>
         `;
-
-        const managerActionsHTML = state.isManager
-          ? `
-            <div class="flex items-center gap-1 shrink-0">
-              <button data-action="edit" data-id="${task.id}" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center text-sm" title="Editar">✏️</button>
-              <button data-action="delete" data-id="${task.id}" class="w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-suma-red flex items-center justify-center text-sm" title="Borrar">🗑️</button>
-            </div>
-          `
-          : '';
-
-        let footerHTML = '';
-
-        if (task.estado === 'pendiente') {
-          footerHTML = `
-            <div class="grid grid-cols-2 gap-2.5 mt-4">
-              <button data-action="start" data-id="${task.id}" class="py-3.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 font-extrabold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition">
-                <span>✋</span> La hago yo
-              </button>
-              <button data-action="complete" data-id="${task.id}" class="py-3.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-[0.98] transition">
-                <span>✅</span> ¡Hecho!
-              </button>
-            </div>
-          `;
-        } else if (task.estado === 'en_proceso') {
-          footerHTML = `
-            <div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-amber-900 font-bold text-sm">
-              <span>⏳</span>
-              <span>En proceso por <strong class="underline">${escapeHTML(task.responsable || 'Empleado')}</strong></span>
-            </div>
-            <div class="grid grid-cols-3 gap-2 mt-3">
-              <button data-action="reopen" data-id="${task.id}" class="col-span-1 py-3 px-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs active:scale-[0.98] transition">
-                Soltar
-              </button>
-              <button data-action="complete" data-id="${task.id}" class="col-span-2 py-3 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 active:scale-[0.98] transition">
-                <span>✅</span> ¡Hecho!
-              </button>
-            </div>
-          `;
-        } else if (task.estado === 'completada') {
-          const noteHTML = task.nota
-            ? `<p class="mt-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl p-2.5"><span class="font-bold">Nota:</span> ${escapeHTML(task.nota)}</p>`
-            : '';
-          const photoHTML = task.foto_base64
-            ? `
-              <div class="mt-2.5 flex items-center gap-3">
-                <img data-action="view-photo" data-src="${task.foto_base64}" src="${task.foto_base64}" alt="Foto de prueba" class="w-16 h-16 rounded-xl object-cover border-2 border-emerald-200 cursor-pointer shadow-sm" />
-                <span class="text-xs text-slate-500 font-medium">Toca la foto para ampliarla</span>
-              </div>
-            `
-            : '';
-          const lockedBadgeOrManagerBtn = state.isManager
-            ? `
-              <button data-action="reopen" data-id="${task.id}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-50 shrink-0 transition" title="Solo Encargado">
-                🔓 Reabrir
-              </button>
-            `
-            : `
-              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
-                🔒 Cerrada
-              </span>
-            `;
-          footerHTML = `
-            <div class="mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-sm flex items-center justify-between gap-2">
-              <span>✅ Hecho por <strong>${escapeHTML(task.responsable || 'Empleado')}</strong>${task.hora_completada ? ` a las ${escapeHTML(task.hora_completada)}` : ''}</span>
-              ${lockedBadgeOrManagerBtn}
-            </div>
-            ${noteHTML}
-            ${photoHTML}
-          `;
-        }
-
-        return `
-          <article class="rounded-3xl p-4 shadow-sm transition ${cardBorder}">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                ${isUrgent || isDaily || isSelfLogged ? badgesHTML : ''}
-                <h3 class="text-base font-extrabold text-slate-900 leading-snug ${task.estado === 'completada' ? 'line-through decoration-emerald-600/60 text-slate-600' : ''}">
-                  ${escapeHTML(task.titulo)}
-                </h3>
-                ${task.descripcion ? `<p class="text-sm text-slate-500 mt-1 leading-relaxed">${escapeHTML(task.descripcion)}</p>` : ''}
-              </div>
-              ${managerActionsHTML}
-            </div>
-            ${footerHTML}
-          </article>
+      } else if (state.isManager) {
+        actions = `
+          <div class="flex gap-2 mt-2.5">
+            <button onclick="reopenTask('${task.id}')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-xs">↩ Reabrir</button>
+            <button onclick="deleteTaskConfirm('${task.id}')" class="px-3 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-bold text-xs">🗑 Borrar</button>
+          </div>
         `;
       }
 
-      function renderTasks() {
-        const listEl = $('task-list');
-        const emptyEl = $('empty-state');
-        const sortByUrgent = (a, b) => Number(Boolean(b.urgente)) - Number(Boolean(a.urgente));
+      const managerControls = state.isManager && !isDone
+        ? `<div class="flex gap-1.5 ml-2 shrink-0">
+             <button onclick="openTaskForm('${task.id}')" class="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs" title="Editar">✏️</button>
+             <button onclick="deleteTaskConfirm('${task.id}')" class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-xs" title="Borrar">🗑</button>
+           </div>`
+        : '';
 
-        // 1. Renderizar lista móvil (pestaña activa)
-        const filtered = state.tasks
-          .filter((t) => {
-            if (t.estado !== state.activeTab) return false;
-            if (state.activeTab === 'completada' && state.completedFilter === 'hoy') {
-              return isTaskCompletedToday(t);
-            }
-            return true;
-          })
-          .sort(sortByUrgent);
-
-        if (filtered.length === 0) {
-          listEl.innerHTML = '';
-          emptyEl.classList.remove('hidden');
-          const msgs = {
-            pendiente: ['¡Sin tareas pendientes!', 'Buen trabajo, todo está en marcha o hecho.'],
-            en_proceso: ['Nada en proceso ahora', 'Cuando alguien pulse "La hago yo", aparecerá aquí.'],
-            completada: [
-              state.completedFilter === 'hoy' ? 'Sin tareas completadas hoy' : 'Sin tareas completadas',
-              state.completedFilter === 'hoy'
-                ? 'Cuando alguien termine una tarea hoy aparecerá aquí.'
-                : 'Aquí verás quién ha hecho cada tarea y a qué hora.',
-            ],
-          };
-          $('empty-title').textContent = msgs[state.activeTab][0];
-          $('empty-subtitle').textContent = msgs[state.activeTab][1];
-        } else {
-          emptyEl.classList.add('hidden');
-          listEl.innerHTML = filtered.map(buildTaskCardHTML).join('');
-        }
-
-        // 2. Renderizar las 3 columnas Kanban del Modo PC
-        const pendCol = $('kanban-col-pendiente');
-        const procCol = $('kanban-col-en_proceso');
-        const compCol = $('kanban-col-completada');
-
-        const pendTasks = state.tasks.filter((t) => t.estado === 'pendiente').sort(sortByUrgent);
-        const procTasks = state.tasks.filter((t) => t.estado === 'en_proceso').sort(sortByUrgent);
-        const compTasks = state.tasks
-          .filter((t) => t.estado === 'completada' && (state.completedFilter === 'todas' || isTaskCompletedToday(t)))
-          .sort(sortByUrgent);
-
-        if (pendCol) {
-          pendCol.innerHTML = pendTasks.length
-            ? pendTasks.map(buildTaskCardHTML).join('')
-            : `<div class="text-center py-8 px-3 text-xs font-semibold text-slate-500 bg-white/60 rounded-2xl border border-dashed border-slate-300">¡Sin tareas pendientes!</div>`;
-        }
-        if (procCol) {
-          procCol.innerHTML = procTasks.length
-            ? procTasks.map(buildTaskCardHTML).join('')
-            : `<div class="text-center py-8 px-3 text-xs font-semibold text-amber-800/70 bg-white/60 rounded-2xl border border-dashed border-amber-300">Nada en proceso ahora</div>`;
-        }
-        if (compCol) {
-          compCol.innerHTML = compTasks.length
-            ? compTasks.map(buildTaskCardHTML).join('')
-            : `<div class="text-center py-8 px-3 text-xs font-semibold text-emerald-800/70 bg-white/60 rounded-2xl border border-dashed border-emerald-300">${state.completedFilter === 'hoy' ? 'Sin tareas completadas hoy' : 'Sin tareas completadas'}</div>`;
-        }
-      }
-
-      function renderEmployeesManageList() {
-        const list = $('employees-manage-list');
-        if (!list) return;
-        list.innerHTML = state.employees
-          .map(
-            (emp) => `
-            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <span class="font-bold text-slate-800 text-sm">${escapeHTML(emp.nombre)}</span>
-              <button data-delete-emp="${emp.id}" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-suma-red font-bold text-xs transition">Eliminar</button>
+      return `
+        <article class="rounded-2xl border ${borderClass} p-3.5 shadow-sm">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap gap-1 mb-1.5">${badges.join('')}</div>
+              <h3 class="font-bold text-sm text-gray-900 leading-snug ${isDone ? 'line-through text-gray-500' : ''}">${escapeHtml(task.titulo)}</h3>
+              ${task.nota ? `<p class="text-xs text-gray-600 mt-1 whitespace-pre-line">${escapeHtml(task.nota)}</p>` : ''}
+              ${meta}
             </div>
-          `
-          )
-          .join('');
+            ${managerControls}
+          </div>
+          ${actions}
+        </article>
+      `;
+    }
+
+    function renderAll() {
+      document.getElementById('current-date-label').textContent = formatTodayLabel();
+
+      // Estado encargado
+      document.getElementById('manager-bar').classList.toggle('hidden', !state.isManager);
+      document.getElementById('encargado-icon').textContent = state.isManager ? '🔓' : '🔒';
+      document.getElementById('encargado-label').textContent = state.isManager ? 'Encargado ON' : 'Encargado';
+      document.getElementById('btn-edit-aviso-inline').classList.toggle('hidden', !state.isManager);
+
+      // Aviso del día
+      const banner = document.getElementById('aviso-banner');
+      if (state.avisoDia && state.avisoDia.trim()) {
+        document.getElementById('aviso-text').textContent = state.avisoDia;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
       }
 
-      function renderAll() {
-        renderCurrentDate();
-        renderDailyNotice();
-        renderManagerUI();
-        renderTabs();
-        renderTasks();
+      // Contadores
+      const pend = filterTasksByStatus('pendiente');
+      const proc = filterTasksByStatus('en_proceso');
+      const comp = filterTasksByStatus('completada');
+
+      document.getElementById('count-pendiente').textContent = pend.length;
+      document.getElementById('count-en_proceso').textContent = proc.length;
+      document.getElementById('count-completada').textContent = comp.length;
+      document.getElementById('kcount-pendiente').textContent = pend.length;
+      document.getElementById('kcount-en_proceso').textContent = proc.length;
+      document.getElementById('kcount-completada').textContent = comp.length;
+
+      // Estilos pestañas
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.classList.toggle('border-[#c8102e]', active);
+        btn.classList.toggle('text-[#c8102e]', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-gray-500', !active);
+        const badge = btn.querySelector('span');
+        if (badge) {
+          badge.className = active
+            ? 'px-1.5 py-0.5 text-xs rounded-full bg-[#c8102e] text-white'
+            : 'px-1.5 py-0.5 text-xs rounded-full bg-gray-200 text-gray-700';
+        }
+      });
+
+      // Filtros completadas
+      document.querySelectorAll('.cfilter-btn').forEach(btn => {
+        const active = btn.dataset.cfilter === state.completedFilter;
+        btn.className = active
+          ? 'cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[#c8102e] text-white'
+          : 'cfilter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-gray-100 text-gray-600';
+      });
+      document.querySelectorAll('.cfilter-btn-k').forEach(btn => {
+        const active = btn.dataset.cfilter === state.completedFilter;
+        btn.className = active
+          ? 'cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-600 text-white'
+          : 'cfilter-btn-k px-2 py-0.5 rounded text-[11px] font-bold bg-gray-100 text-gray-600';
+      });
+
+      applyLayoutMode();
+
+      // Lista móvil
+      const currentList = state.activeTab === 'pendiente' ? pend : state.activeTab === 'en_proceso' ? proc : comp;
+      const mobileEl = document.getElementById('task-list-mobile');
+      mobileEl.innerHTML = currentList.length
+        ? currentList.map(renderTaskCard).join('')
+        : `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-sm text-gray-500 font-medium">No hay tareas aquí todavía.</div>`;
+
+      // Kanban PC
+      document.getElementById('kanban-pendiente').innerHTML = pend.length ? pend.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin pendientes</p>`;
+      document.getElementById('kanban-en_proceso').innerHTML = proc.length ? proc.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin tareas en curso</p>`;
+      document.getElementById('kanban-completada').innerHTML = comp.length ? comp.map(renderTaskCard).join('') : `<p class="text-xs text-gray-400 text-center py-6">Sin completadas</p>`;
+    }
+
+    // =========================================================
+    // ACCIONES DE TAREAS
+    // =========================================================
+    function employeeButtonsHtml(actionPrefix) {
+      const activos = state.employees.filter(e => e.activo !== false);
+      if (!activos.length) {
+        return `<p class="text-sm text-gray-500">Añade empleados desde Modo Encargado → Empleados.</p>`;
       }
+      return `
+        <div class="grid grid-cols-2 gap-2">
+          ${activos.map(e => `
+            <button onclick="${actionPrefix}('${escapeHtml(e.nombre)}')" class="py-3 px-2 rounded-xl border border-gray-200 hover:border-[#c8102e] hover:bg-red-50 font-bold text-sm text-gray-800 active:scale-95 transition">
+              ${escapeHtml(e.nombre)}
+            </button>
+          `).join('')}
+        </div>
+      `;
+    }
 
-      // ---------- EVENTOS GENERALES ----------
-      // Cerrar modales con data-close
-      document.addEventListener('click', (e) => {
-        const closer = e.target.closest('[data-close]');
-        if (closer) {
-          closeModal(closer.dataset.close);
-        }
-      });
+    let pendingTaskId = null;
 
-      // Cambiar pestañas en modo móvil
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.activeTab = btn.dataset.tab;
-          renderTabs();
-          renderTasks();
-        });
-      });
+    window.openStartTask = (id) => {
+      pendingTaskId = id;
+      openModal('¿Quién empieza esta tarea?', employeeButtonsHtml('confirmStartTask'));
+    };
 
-      // Filtro de completadas (Hoy vs Todas)
-      document.querySelectorAll('.comp-filter-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.completedFilter = btn.dataset.compFilter;
-          renderTabs();
-          renderTasks();
-        });
-      });
+    window.confirmStartTask = async (nombre) => {
+      const task = state.tasks.find(t => t.id === pendingTaskId);
+      closeModal();
+      if (!task) return;
+      await dbUpsertTask({ ...task, estado: 'en_proceso', asignado_a: nombre });
+      showToast(`En proceso por ${nombre}`);
+    };
 
-      // Botón Modo Encargado (login / logout)
-      $('btn-manager-toggle').addEventListener('click', () => {
-        if (state.isManager) {
-          state.isManager = false;
-          renderAll();
-          showToast('Modo Encargado cerrado');
-        } else {
-          $('input-pin').value = '';
-          $('pin-error').classList.add('hidden');
-          openModal('modal-pin');
-          setTimeout(() => $('input-pin').focus(), 100);
-        }
-      });
+    window.openCompleteTask = (id) => {
+      pendingTaskId = id;
+      openModal('¿Quién completó la tarea?', employeeButtonsHtml('confirmCompleteTask'));
+    };
 
-      function submitPin() {
-        const entered = $('input-pin').value.trim();
-        if (entered === state.pin) {
-          state.isManager = true;
-          closeModal('modal-pin');
-          renderAll();
-          showToast('🔓 Modo Encargado activado');
-        } else {
-          $('pin-error').classList.remove('hidden');
-          $('input-pin').value = '';
-          $('input-pin').focus();
-        }
-      }
+    window.confirmCompleteTask = async (nombre) => {
+      const task = state.tasks.find(t => t.id === pendingTaskId);
+      closeModal();
+      if (!task) return;
+      const prevTask = { ...task };
+      const now = new Date().toISOString();
+      const updated = { ...task, estado: 'completada', completado_por: nombre, completado_en: now };
+      const hist = {
+        id: uid('hist'),
+        tarea_id: task.id,
+        titulo: task.titulo,
+        empleado: nombre,
+        urgente: !!task.urgente,
+        registrada_por_empleado: !!task.registrada_por_empleado,
+        nota: task.nota || '',
+        completado_en: now
+      };
+      await dbUpsertTask(updated);
+      await dbInsertHistory(hist);
+      startUndoToast(`Completada por ${nombre}`, { prevTask, historyId: hist.id });
+    };
 
-      $('btn-submit-pin').addEventListener('click', submitPin);
-      $('input-pin').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') submitPin();
-      });
+    window.reopenTask = async (id) => {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      await dbUpsertTask({ ...task, estado: 'pendiente', completado_por: '', completado_en: null, asignado_a: '' });
+      showToast('Tarea reabierta');
+    };
 
-      // ---------- REGISTRO DIRECTO POR EMPLEADOS ("+ Registrar tarea hecha") ----------
-      function renderSelfLogEmployeesGrid() {
-        const grid = $('self-log-employees-grid');
-        grid.innerHTML = state.employees
-          .map((emp) => {
-            const isSelected = state.selfLogEmployeeName === emp.nombre;
-            return `
-              <button type="button" data-pick-self-log="${escapeHTML(emp.nombre)}" class="py-3.5 px-3 rounded-2xl border-2 font-extrabold text-sm active:scale-95 transition ${
-                isSelected
-                  ? 'bg-emerald-600 border-emerald-700 text-white shadow-md'
-                  : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-emerald-50'
-              }">
-                ${isSelected ? '✓ ' : ''}${escapeHTML(emp.nombre)}
-              </button>
-            `;
-          })
-          .join('');
-      }
+    window.deleteTaskConfirm = async (id) => {
+      if (!confirm('¿Seguro que quieres borrar esta tarea?')) return;
+      await dbDeleteTask(id);
+      showToast('Tarea eliminada');
+    };
 
-      $('btn-open-self-log').addEventListener('click', () => {
-        state.selfLogEmployeeName = '';
-        state.selfLogPhotoBase64 = '';
-        $('self-log-title').value = '';
-        $('self-log-note').value = '';
-        $('self-log-photo-input').value = '';
-        $('self-log-photo-preview-wrap').classList.add('hidden');
-        renderSelfLogEmployeesGrid();
-        openModal('modal-self-log');
-        setTimeout(() => $('self-log-title').focus(), 100);
-      });
-
-      $('self-log-employees-grid').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-pick-self-log]');
-        if (!btn) return;
-        state.selfLogEmployeeName = btn.dataset.pickSelfLog;
-        renderSelfLogEmployeesGrid();
-      });
-
-      $('self-log-photo-input').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-          const base64 = await compressImageFile(file);
-          state.selfLogPhotoBase64 = base64;
-          $('self-log-photo-preview').src = base64;
-          $('self-log-photo-preview-wrap').classList.remove('hidden');
-        } catch (err) {
-          showToast('No se pudo procesar la foto');
-        }
-      });
-
-      $('btn-remove-self-log-photo').addEventListener('click', () => {
-        state.selfLogPhotoBase64 = '';
-        $('self-log-photo-input').value = '';
-        $('self-log-photo-preview-wrap').classList.add('hidden');
-      });
-
-      $('btn-confirm-self-log').addEventListener('click', async () => {
-        const titulo = $('self-log-title').value.trim();
-        if (!titulo) {
-          showToast('Escribe qué tarea has hecho');
-          $('self-log-title').focus();
-          return;
-        }
-        if (!state.selfLogEmployeeName) {
-          showToast('Pulsa tu nombre antes de guardar');
-          return;
-        }
-
-        const newTask = {
-          id: generateId('reg'),
+    // Registrar tarea libre por empleado
+    function openFreeTaskModal() {
+      const activos = state.employees.filter(e => e.activo !== false);
+      openModal('Registrar tarea hecha', `
+        <form id="form-free-task" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">¿Qué has hecho?</label>
+            <input id="ft-titulo" required placeholder="Ej: Limpiar pasillo de congelados" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Sección</label>
+            <input id="ft-seccion" value="General" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Empleado</label>
+            <select id="ft-empleado" required class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm bg-white">
+              ${activos.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('')}
+            </select>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Guardar como completada</button>
+        </form>
+      `);
+      document.getElementById('form-free-task').onsubmit = async (e) => {
+        e.preventDefault();
+        const titulo = document.getElementById('ft-titulo').value.trim();
+        const seccion = document.getElementById('ft-seccion').value.trim() || 'General';
+        const empleado = document.getElementById('ft-empleado').value;
+        const now = new Date().toISOString();
+        const task = {
+          id: uid('task'),
           titulo,
-          descripcion: '',
+          seccion,
           urgente: false,
           diaria: false,
-          registrada: true,
           estado: 'completada',
-          responsable: state.selfLogEmployeeName,
-          hora_completada: getCurrentTimeHHMM(),
-          fecha_completada: getTodayDateKey(),
-          nota: $('self-log-note').value.trim(),
-          foto_base64: state.selfLogPhotoBase64 || '',
+          asignado_a: '',
+          completado_por: empleado,
+          completado_en: now,
+          nota: '',
+          registrada_por_empleado: true,
+          creado_en: now
         };
-
-        const historyEntry = {
-          id: generateId('hist'),
-          tarea_id: newTask.id,
-          titulo: newTask.titulo,
-          empleado: newTask.responsable,
-          fecha_hora: new Date().toISOString(),
-          nota: newTask.nota,
-          es_urgente: false,
-          es_diaria: false,
-        };
-
-        state.tasks.unshift(newTask);
-        state.history.unshift(historyEntry);
-        state.activeTab = 'completada';
-        state.completedFilter = 'hoy';
-
-        closeModal('modal-self-log');
-        await Promise.all([syncUpsertTask(newTask), syncInsertHistory(historyEntry)]);
-        renderAll();
-        showUndoToast({
-          type: 'self_log',
-          taskId: newTask.id,
-          historyId: historyEntry.id,
-          empleado: newTask.responsable,
-        });
-      });
-
-      // Botón cambiar Modo Móvil / Modo PC (solo visible en Modo Encargado)
-      $('btn-toggle-view-mode').addEventListener('click', () => {
-        state.viewMode = state.viewMode === 'pc' ? 'mobile' : 'pc';
-        saveLocal();
-        applyViewMode();
-        renderTabs();
-        renderTasks();
-        showToast(state.viewMode === 'pc' ? '💻 Modo PC activado (tablero Kanban)' : '📱 Modo Móvil activado');
-      });
-
-      // Delegación de acciones en tarjetas de tareas (Móvil + Kanban PC)
-      async function handleTaskCardClick(e) {
-        const imgTarget = e.target.closest('[data-action="view-photo"]');
-        if (imgTarget) {
-          $('viewer-img').src = imgTarget.dataset.src;
-          openModal('modal-photo-viewer');
-          return;
-        }
-
-        const btn = e.target.closest('[data-action]');
-        if (!btn) return;
-        const { action, id } = btn.dataset;
-        const task = state.tasks.find((t) => t.id === id);
-        if (!task) return;
-
-        if (action === 'start') {
-          if (task.estado === 'completada') {
-            showToast('🔒 Esta tarea ya está completada y bloqueada');
-            return;
-          }
-          if (task.estado === 'en_proceso') {
-            showToast(`⏳ Ya la está haciendo ${task.responsable}`);
-            return;
-          }
-          state.selectedTaskId = id;
-          $('start-task-title').textContent = task.titulo;
-          const grid = $('start-employees-grid');
-          grid.innerHTML = state.employees
-            .map(
-              (emp) => `
-              <button data-pick-start="${escapeHTML(emp.nombre)}" class="py-3.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 font-extrabold text-slate-800 text-sm active:scale-95 transition">
-                ${escapeHTML(emp.nombre)}
-              </button>
-            `
-            )
-            .join('');
-          openModal('modal-start');
-        } else if (action === 'complete') {
-          if (task.estado === 'completada') {
-            showToast('🔒 Esta tarea ya está completada y no se puede modificar');
-            return;
-          }
-          state.selectedTaskId = id;
-          state.selectedEmployeeName = task.responsable || '';
-          state.pendingPhotoBase64 = '';
-          $('complete-task-title').textContent = task.titulo;
-          $('complete-note').value = '';
-          $('complete-photo-input').value = '';
-          $('complete-photo-preview-wrap').classList.add('hidden');
-          renderCompleteEmployeesGrid();
-          openModal('modal-complete');
-        } else if (action === 'reopen') {
-          // Bloqueo estricto para tareas completadas: solo el encargado con confirmación explícita
-          if (task.estado === 'completada') {
-            if (!state.isManager) {
-              showToast('🔒 Solo el encargado puede reabrir una tarea cerrada');
-              return;
-            }
-            const ok = await askConfirm({
-              title: '¿Reabrir tarea completada?',
-              message: `Esta tarea fue completada por ${task.responsable || 'un empleado'}. ¿Seguro que quieres devolverla a Pendientes?`,
-              icon: '🔓',
-            });
-            if (!ok) return;
-          } else if (task.estado === 'en_proceso') {
-            // Confirmación para evitar que otro empleado suelte por error una tarea en curso
-            const ok = await askConfirm({
-              title: '¿Soltar tarea en proceso?',
-              message: `Actualmente la tiene asignada ${task.responsable || 'otro empleado'}. ¿Seguro que quieres devolverla a Pendientes?`,
-              icon: '✋',
-            });
-            if (!ok) return;
-          }
-          task.estado = 'pendiente';
-          task.responsable = '';
-          task.hora_completada = '';
-          task.fecha_completada = '';
-          task.nota = '';
-          task.foto_base64 = '';
-          await syncUpsertTask(task);
-          renderAll();
-          showToast('Tarea devuelta a Pendientes');
-        } else if (action === 'edit') {
-          $('task-form-title').textContent = 'Editar tarea';
-          $('task-form-id').value = task.id;
-          $('task-title-input').value = task.titulo;
-          $('task-desc-input').value = task.descripcion || '';
-          $('task-urgent-input').checked = Boolean(task.urgente);
-          $('task-daily-input').checked = Boolean(task.diaria);
-          openModal('modal-task-form');
-        } else if (action === 'delete') {
-          const ok = await askConfirm({
-            title: '¿Borrar tarea?',
-            message: `Se eliminará "${task.titulo}" permanentemente.`,
-            icon: '🗑️',
-          });
-          if (!ok) return;
-          state.tasks = state.tasks.filter((t) => t.id !== id);
-          await syncDeleteTask(id);
-          renderAll();
-          showToast('Tarea eliminada');
-        }
-      }
-
-      $('task-list').addEventListener('click', handleTaskCardClick);
-      $('kanban-board').addEventListener('click', handleTaskCardClick);
-
-      // Seleccionar empleado en "La hago yo"
-      $('start-employees-grid').addEventListener('click', async (e) => {
-        const btn = e.target.closest('[data-pick-start]');
-        if (!btn) return;
-        const name = btn.dataset.pickStart;
-        const task = state.tasks.find((t) => t.id === state.selectedTaskId);
-        if (!task) return;
-        if (task.estado === 'completada') {
-          closeModal('modal-start');
-          showToast('🔒 Esta tarea ya fue completada por otro compañero');
-          return;
-        }
-        task.estado = 'en_proceso';
-        task.responsable = name;
-        closeModal('modal-start');
-        await syncUpsertTask(task);
-        renderAll();
-        showToast(`⏳ ${name} está haciendo la tarea`);
-      });
-
-      // Grid empleados en "¡Hecho!"
-      function renderCompleteEmployeesGrid() {
-        const grid = $('complete-employees-grid');
-        grid.innerHTML = state.employees
-          .map((emp) => {
-            const isSelected = state.selectedEmployeeName === emp.nombre;
-            return `
-              <button type="button" data-pick-complete="${escapeHTML(emp.nombre)}" class="py-3.5 px-3 rounded-2xl border-2 font-extrabold text-sm active:scale-95 transition ${
-                isSelected
-                  ? 'bg-emerald-600 border-emerald-700 text-white shadow-md'
-                  : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-emerald-50'
-              }">
-                ${isSelected ? '✓ ' : ''}${escapeHTML(emp.nombre)}
-              </button>
-            `;
-          })
-          .join('');
-      }
-
-      $('complete-employees-grid').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-pick-complete]');
-        if (!btn) return;
-        state.selectedEmployeeName = btn.dataset.pickComplete;
-        renderCompleteEmployeesGrid();
-      });
-
-      // Subir/hacer foto en "¡Hecho!"
-      $('complete-photo-input').addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        try {
-          const base64 = await compressImageFile(file);
-          state.pendingPhotoBase64 = base64;
-          $('complete-photo-preview').src = base64;
-          $('complete-photo-preview-wrap').classList.remove('hidden');
-        } catch (err) {
-          showToast('No se pudo procesar la foto');
-        }
-      });
-
-      $('btn-remove-photo').addEventListener('click', () => {
-        state.pendingPhotoBase64 = '';
-        $('complete-photo-input').value = '';
-        $('complete-photo-preview-wrap').classList.add('hidden');
-      });
-
-      // Confirmar "¡Hecho!"
-      $('btn-confirm-complete').addEventListener('click', async () => {
-        if (!state.selectedEmployeeName) {
-          showToast('Pulsa tu nombre antes de confirmar');
-          return;
-        }
-        const task = state.tasks.find((t) => t.id === state.selectedTaskId);
-        if (!task) return;
-        // Validación estricta para impedir sobrescribir tareas ya completadas o duplicar historial
-        if (task.estado === 'completada') {
-          closeModal('modal-complete');
-          showToast('🔒 Esta tarea ya fue completada y no se puede sobrescribir');
-          renderAll();
-          return;
-        }
-
-        task.estado = 'completada';
-        task.responsable = state.selectedEmployeeName;
-        task.hora_completada = getCurrentTimeHHMM();
-        task.fecha_completada = getTodayDateKey();
-        task.nota = $('complete-note').value.trim();
-        task.foto_base64 = state.pendingPhotoBase64 || '';
-
-        // Guardar registro permanente en el historial (no se pierde al reiniciar diarias)
-        const historyEntry = {
-          id: generateId('hist'),
+        const hist = {
+          id: uid('hist'),
           tarea_id: task.id,
-          titulo: task.titulo,
-          empleado: task.responsable,
-          fecha_hora: new Date().toISOString(),
-          nota: task.nota,
-          es_urgente: Boolean(task.urgente),
-          es_diaria: Boolean(task.diaria),
-        };
-        state.history.unshift(historyEntry);
-
-        closeModal('modal-complete');
-        await Promise.all([syncUpsertTask(task), syncInsertHistory(historyEntry)]);
-        renderAll();
-        showUndoToast({
-          type: 'complete',
-          taskId: task.id,
-          historyId: historyEntry.id,
-          empleado: task.responsable,
-        });
-      });
-
-      // ---------- ACCIONES DEL ENCARGADO ----------
-      // Abrir Ranking y Estadísticas
-      $('btn-open-ranking').addEventListener('click', () => {
-        renderRankingModal();
-        openModal('modal-ranking');
-      });
-
-      // Botón Deshacer (10 segundos tras completar o registrar tarea)
-      $('btn-undo-action').addEventListener('click', async () => {
-        const payload = state.undoPayload;
-        if (!payload) return;
-        hideUndoToast();
-
-        if (payload.type === 'self_log') {
-          state.tasks = state.tasks.filter((t) => t.id !== payload.taskId);
-          state.history = state.history.filter((h) => h.id !== payload.historyId);
-          await Promise.all([syncDeleteTask(payload.taskId), syncDeleteHistoryEntry(payload.historyId)]);
-        } else if (payload.type === 'complete') {
-          const task = state.tasks.find((t) => t.id === payload.taskId);
-          if (task) {
-            task.estado = 'pendiente';
-            task.responsable = '';
-            task.hora_completada = '';
-            task.fecha_completada = '';
-            task.nota = '';
-            task.foto_base64 = '';
-            await syncUpsertTask(task);
-          }
-          state.history = state.history.filter((h) => h.id !== payload.historyId);
-          await syncDeleteHistoryEntry(payload.historyId);
-        }
-
-        renderAll();
-        showToast('↩️ Acción deshecha correctamente');
-      });
-
-      // Aviso del día (Encargado: añadir, editar, guardar y borrar)
-      $('btn-add-notice').addEventListener('click', () => {
-        $('input-daily-notice').value = '';
-        openModal('modal-notice');
-        setTimeout(() => $('input-daily-notice').focus(), 100);
-      });
-
-      $('btn-edit-notice').addEventListener('click', () => {
-        $('input-daily-notice').value = state.dailyNotice || '';
-        openModal('modal-notice');
-        setTimeout(() => $('input-daily-notice').focus(), 100);
-      });
-
-      $('btn-save-notice').addEventListener('click', () => {
-        state.dailyNotice = $('input-daily-notice').value.trim();
-        saveLocal();
-        closeModal('modal-notice');
-        renderDailyNotice();
-        showToast(state.dailyNotice ? '📢 Aviso del día guardado' : 'Aviso del día eliminado');
-      });
-
-      $('btn-delete-notice').addEventListener('click', async () => {
-        const ok = await askConfirm({
-          title: '¿Borrar aviso del día?',
-          message: 'El mensaje amarillo dejará de mostrarse para todos los empleados.',
-          icon: '📢',
-        });
-        if (!ok) return;
-        state.dailyNotice = '';
-        saveLocal();
-        renderDailyNotice();
-        showToast('Aviso del día borrado');
-      });
-
-      // Parte Diario por WhatsApp (Encargado)
-      $('btn-open-whatsapp').addEventListener('click', () => {
-        const text = generateWhatsAppReportText();
-        $('whatsapp-preview-text').value = text;
-        $('btn-send-whatsapp-link').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
-        openModal('modal-whatsapp');
-      });
-
-      $('btn-copy-whatsapp').addEventListener('click', () => {
-        const text = $('whatsapp-preview-text').value;
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast('Parte diario copiado al portapapeles');
-      });
-
-      document.querySelectorAll('.period-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.rankingPeriod = btn.dataset.period;
-          renderRankingModal();
-        });
-      });
-
-      $('subtab-ranking').addEventListener('click', () => {
-        state.rankingView = 'ranking';
-        renderRankingModal();
-      });
-
-      $('subtab-history').addEventListener('click', () => {
-        state.rankingView = 'history';
-        renderRankingModal();
-      });
-
-      $('btn-export-csv').addEventListener('click', () => {
-        const filtered = getFilteredHistory();
-        if (filtered.length === 0) {
-          showToast('No hay datos para exportar en este periodo');
-          return;
-        }
-        const headers = ['Fecha y Hora', 'Empleado', 'Tarea', 'Urgente', 'Diaria', 'Nota'];
-        const rows = filtered.map((h) => [
-          new Date(h.fecha_hora).toLocaleString('es-ES'),
-          h.empleado,
-          h.titulo,
-          h.es_urgente ? 'Sí' : 'No',
-          h.es_diaria ? 'Sí' : 'No',
-          (h.nota || '').replace(/\r?\n/g, ' '),
-        ]);
-        const csvContent =
-          '\uFEFF' +
-          [headers, ...rows]
-            .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(';'))
-            .join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `ranking_tareas_suma_${state.rankingPeriod}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('CSV exportado correctamente');
-      });
-
-      $('btn-clear-history').addEventListener('click', async () => {
-        if (state.history.length === 0) {
-          showToast('El historial ya está vacío');
-          return;
-        }
-        const ok = await askConfirm({
-          title: '¿Reiniciar historial?',
-          message: 'Se borrarán todas las estadísticas acumuladas de quién ha hecho más tareas. Esta acción no se puede deshacer.',
-          icon: '🗑️',
-        });
-        if (!ok) return;
-        state.history = [];
-        await syncClearHistory();
-        renderRankingModal();
-        showToast('Historial reiniciado');
-      });
-
-      $('btn-new-task').addEventListener('click', () => {
-        $('task-form-title').textContent = 'Nueva tarea';
-        $('task-form-id').value = '';
-        $('task-title-input').value = '';
-        $('task-desc-input').value = '';
-        $('task-urgent-input').checked = false;
-        $('task-daily-input').checked = false;
-        openModal('modal-task-form');
-        setTimeout(() => $('task-title-input').focus(), 100);
-      });
-
-      $('form-task').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const id = $('task-form-id').value;
-        const titulo = $('task-title-input').value.trim();
-        if (!titulo) return;
-
-        const payload = {
           titulo,
-          descripcion: $('task-desc-input').value.trim(),
-          urgente: $('task-urgent-input').checked,
-          diaria: $('task-daily-input').checked,
+          empleado,
+          urgente: false,
+          registrada_por_empleado: true,
+          nota: '',
+          completado_en: now
         };
+        closeModal();
+        await dbUpsertTask(task);
+        await dbInsertHistory(hist);
+        showToast('Tarea extra registrada');
+      };
+    }
 
-        if (id) {
-          const existing = state.tasks.find((t) => t.id === id);
-          if (existing) {
-            Object.assign(existing, payload);
-            await syncUpsertTask(existing);
-            showToast('Tarea actualizada');
-          }
-        } else {
-          const newTask = {
-            id: generateId('t'),
-            ...payload,
-            registrada: false,
-            estado: 'pendiente',
-            responsable: '',
-            hora_completada: '',
-            nota: '',
-            foto_base64: '',
-          };
-          state.tasks.unshift(newTask);
-          state.activeTab = 'pendiente';
-          await syncUpsertTask(newTask);
-          showToast('Nueva tarea creada');
-        }
-
-        closeModal('modal-task-form');
-        renderAll();
-      });
-
-      // Reiniciar tareas diarias
-      $('btn-reset-daily').addEventListener('click', async () => {
-        const dailies = state.tasks.filter((t) => t.diaria);
-        if (dailies.length === 0) {
-          showToast('No hay tareas marcadas como Diaria');
-          return;
-        }
-        const ok = await askConfirm({
-          title: '¿Reiniciar tareas diarias?',
-          message: `Las ${dailies.length} tareas fijas diarias volverán a "Pendientes" y se limpiará el responsable, hora, nota y foto.`,
-          icon: '🔄',
-        });
-        if (!ok) return;
-
-        for (const t of dailies) {
-          t.estado = 'pendiente';
-          t.responsable = '';
-          t.hora_completada = '';
-          t.fecha_completada = '';
-          t.nota = '';
-          t.foto_base64 = '';
-          await syncUpsertTask(t);
-        }
-        state.activeTab = 'pendiente';
-        renderAll();
-        showToast(`🔄 ${dailies.length} tareas diarias reiniciadas`);
-      });
-
-      // Gestionar empleados
-      $('btn-manage-employees').addEventListener('click', () => {
-        renderEmployeesManageList();
-        openModal('modal-employees');
-      });
-
-      $('form-add-employee').addEventListener('submit', async (e) => {
+    // Crear / Editar tarea (Encargado)
+    window.openTaskForm = (id = null) => {
+      const existing = id ? state.tasks.find(t => t.id === id) : null;
+      openModal(existing ? 'Editar tarea' : 'Nueva tarea', `
+        <form id="form-task" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Título</label>
+            <input id="tk-titulo" required value="${existing ? escapeHtml(existing.titulo) : ''}" placeholder="Ej: Reponer fruta de temporada" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Sección</label>
+            <input id="tk-seccion" value="${existing ? escapeHtml(existing.seccion) : 'General'}" class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-600 mb-1">Nota (opcional)</label>
+            <textarea id="tk-nota" rows="2" class="w-full px-3 py-2 rounded-xl border border-gray-300 text-sm">${existing ? escapeHtml(existing.nota || '') : ''}</textarea>
+          </div>
+          <div class="flex gap-4">
+            <label class="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" id="tk-urgente" ${existing?.urgente ? 'checked' : ''} class="w-4 h-4 accent-[#c8102e]" /> Urgente
+            </label>
+            <label class="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" id="tk-diaria" ${existing?.diaria ? 'checked' : ''} class="w-4 h-4 accent-blue-600" /> Diaria
+            </label>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#c8102e] hover:bg-[#a80d26] text-white font-extrabold text-sm">${existing ? 'Guardar cambios' : 'Crear tarea'}</button>
+        </form>
+      `);
+      document.getElementById('form-task').onsubmit = async (e) => {
         e.preventDefault();
-        const input = $('input-new-employee');
-        const nombre = input.value.trim();
+        const task = existing ? { ...existing } : {
+          id: uid('task'),
+          estado: 'pendiente',
+          asignado_a: '',
+          completado_por: '',
+          completado_en: null,
+          registrada_por_empleado: false,
+          creado_en: new Date().toISOString()
+        };
+        task.titulo = document.getElementById('tk-titulo').value.trim();
+        task.seccion = document.getElementById('tk-seccion').value.trim() || 'General';
+        task.nota = document.getElementById('tk-nota').value.trim();
+        task.urgente = document.getElementById('tk-urgente').checked;
+        task.diaria = document.getElementById('tk-diaria').checked;
+        closeModal();
+        await dbUpsertTask(task);
+        showToast(existing ? 'Tarea actualizada' : 'Tarea creada');
+      };
+    };
+
+    // =========================================================
+    // PANELES DE ENCARGADO
+    // =========================================================
+    function openPinModal() {
+      openModal('Acceso Encargado', `
+        <form id="form-pin" class="space-y-3">
+          <p class="text-sm text-gray-600">Introduce el PIN de 4 dígitos para activar las funciones de encargado.</p>
+          <input id="pin-input" type="password" inputmode="numeric" maxlength="6" autofocus placeholder="••••" class="w-full text-center tracking-[0.5em] text-2xl font-black py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#c8102e]" />
+          <button type="submit" class="w-full py-3 rounded-xl bg-[#c8102e] text-white font-extrabold text-sm">Entrar</button>
+        </form>
+      `);
+      document.getElementById('form-pin').onsubmit = (e) => {
+        e.preventDefault();
+        const val = document.getElementById('pin-input').value.trim();
+        if (val === String(state.config.pin)) {
+          state.isManager = true;
+          closeModal();
+          renderAll();
+          showToast('Modo Encargado activado');
+        } else {
+          showToast('PIN incorrecto');
+        }
+      };
+    }
+
+    function openAvisoModal() {
+      openModal('Aviso del día', `
+        <form id="form-aviso" class="space-y-3">
+          <textarea id="aviso-input" rows="3" placeholder="Escribe un aviso visible para todo el turno..." class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-sm">${escapeHtml(state.avisoDia)}</textarea>
+          <div class="flex gap-2">
+            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-gray-900 font-extrabold text-sm">Guardar aviso</button>
+            <button type="button" id="btn-clear-aviso" class="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm">Borrar</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('form-aviso').onsubmit = (e) => {
+        e.preventDefault();
+        state.avisoDia = document.getElementById('aviso-input').value.trim();
+        saveLocal();
+        closeModal();
+        renderAll();
+        showToast('Aviso guardado');
+      };
+      document.getElementById('btn-clear-aviso').onclick = () => {
+        state.avisoDia = '';
+        saveLocal();
+        closeModal();
+        renderAll();
+        showToast('Aviso borrado');
+      };
+    }
+
+    function openEmployeesModal() {
+      const renderList = () => state.employees.map(e => `
+        <div class="flex items-center justify-between py-2 border-b border-gray-100">
+          <span class="font-bold text-sm">${escapeHtml(e.nombre)}</span>
+          <button onclick="removeEmployee('${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold">Borrar</button>
+        </div>
+      `).join('');
+
+      openModal('Gestión de Empleados', `
+        <form id="form-emp" class="flex gap-2 mb-3">
+          <input id="emp-name" required placeholder="Nombre del empleado" class="flex-1 px-3 py-2 rounded-xl border border-gray-300 text-sm" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#c8102e] text-white font-bold text-sm">Añadir</button>
+        </form>
+        <div id="emp-list">${renderList() || '<p class="text-sm text-gray-500">Sin empleados</p>'}</div>
+      `);
+
+      document.getElementById('form-emp').onsubmit = async (e) => {
+        e.preventDefault();
+        const nombre = document.getElementById('emp-name').value.trim();
         if (!nombre) return;
-        const emp = { id: generateId('emp'), nombre };
-        state.employees.push(emp);
-        input.value = '';
-        renderEmployeesManageList();
-        await syncUpsertEmployee(emp);
-        showToast(`Empleado "${nombre}" añadido`);
-      });
+        await dbUpsertEmployee({ id: uid('emp'), nombre, activo: true });
+        openEmployeesModal();
+      };
+    }
 
-      $('employees-manage-list').addEventListener('click', async (e) => {
-        const btn = e.target.closest('[data-delete-emp]');
-        if (!btn) return;
-        const id = btn.dataset.deleteEmp;
-        if (state.employees.length <= 1) {
-          showToast('Debe quedar al menos un empleado');
-          return;
-        }
-        state.employees = state.employees.filter((emp) => emp.id !== id);
-        renderEmployeesManageList();
-        await syncDeleteEmployee(id);
-        showToast('Empleado eliminado');
-      });
+    window.removeEmployee = async (id) => {
+      await dbDeleteEmployee(id);
+      openEmployeesModal();
+    };
 
-      // Ajustes / Supabase
-      $('btn-settings').addEventListener('click', () => {
-        $('setting-new-pin').value = state.pin;
-        $('setting-sb-url').value = state.sbUrl;
-        $('setting-sb-key').value = state.sbKey;
-        openModal('modal-settings');
+    function openRankingModal() {
+      const counts = {};
+      state.history.forEach(h => {
+        counts[h.empleado] = (counts[h.empleado] || 0) + 1;
       });
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      openModal('Ranking de Tareas', sorted.length
+        ? `<div class="space-y-2">${sorted.map(([name, total], i) => `
+            <div class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200">
+              <span class="font-bold text-sm">${i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : '•'} ${escapeHtml(name)}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs">${total}</span>
+            </div>
+          `).join('')}</div>`
+        : `<p class="text-sm text-gray-500 text-center py-4">Aún no hay tareas completadas en el historial.</p>`);
+    }
 
-      $('btn-save-pin').addEventListener('click', () => {
-        const newPin = $('setting-new-pin').value.trim();
-        if (!/^\d{4}$/.test(newPin)) {
-          showToast('El PIN debe tener exactamente 4 dígitos');
-          return;
-        }
-        state.pin = newPin;
+    function openWhatsappModal() {
+      const hoy = state.tasks.filter(t => t.estado === 'completada' && isToday(t.completado_en));
+      const pend = state.tasks.filter(t => t.estado !== 'completada');
+      let txt = `📋 *PARTE DIARIO SUMA - ${formatTodayLabel()}*\n\n`;
+      txt += `✅ *Completadas hoy (${hoy.length}):*\n`;
+      txt += hoy.length ? hoy.map(t => `• ${t.titulo} (${t.completado_por || 'Empleado'})`).join('\n') : '• Ninguna todavía';
+      txt += `\n\n⏳ *Pendientes / En proceso (${pend.length}):*\n`;
+      txt += pend.length ? pend.map(t => `• ${t.urgente ? '🔴 ' : ''}${t.titulo}`).join('\n') : '• ¡Todo hecho!';
+      if (state.avisoDia) txt += `\n\n📢 *Aviso:* ${state.avisoDia}`;
+
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(txt)}`;
+      openModal('Parte Diario por WhatsApp', `
+        <textarea id="wa-preview" rows="9" readonly class="w-full p-3 rounded-xl border border-gray-200 bg-gray-50 text-xs font-mono mb-3">${escapeHtml(txt)}</textarea>
+        <div class="flex gap-2">
+          <a href="${waUrl}" target="_blank" rel="noopener" class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm">Enviar por WhatsApp</a>
+          <button id="btn-copy-wa" class="px-4 py-2.5 rounded-xl bg-gray-900 text-white font-bold text-sm">Copiar</button>
+        </div>
+      `);
+      document.getElementById('btn-copy-wa').onclick = () => {
+        navigator.clipboard.writeText(txt).then(() => showToast('Parte copiado'));
+      };
+    }
+
+    function openSettingsModal() {
+      openModal('Ajustes y Supabase', `
+        <div class="space-y-4">
+          <div class="bg-gray-50 border border-gray-200 rounded-xl p-3">
+            <label class="block text-xs font-extrabold text-gray-700 mb-1.5">PIN de Encargado</label>
+            <div class="flex gap-2">
+              <input id="set-pin" value="${escapeHtml(state.config.pin)}" class="flex-1 text-center font-black tracking-widest px-3 py-2 rounded-xl border border-gray-300 bg-white text-sm" />
+              <button id="btn-save-pin" class="px-4 py-2 rounded-xl bg-gray-900 text-white font-bold text-sm">Guardar</button>
+            </div>
+          </div>
+
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+            <div class="font-extrabold text-xs text-emerald-900">Sincronización Supabase</div>
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-900 mb-1">Supabase URL</label>
+              <input id="set-url" value="${escapeHtml(state.config.supabaseUrl)}" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-emerald-900 mb-1">Supabase Publishable / Anon Key</label>
+              <input id="set-key" value="${escapeHtml(state.config.supabaseKey)}" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs" />
+            </div>
+            <div class="flex gap-2 pt-1">
+              <button id="btn-save-supa" class="flex-1 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs">Conectar / Guardar</button>
+              <button id="btn-disconnect-supa" class="px-3 py-2.5 rounded-xl bg-white border border-gray-300 text-gray-700 font-bold text-xs">Desconectar</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 text-slate-100 rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold">SQL para crear tablas en Supabase</span>
+              <button id="btn-copy-sql" class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-bold">Copiar SQL</button>
+            </div>
+            <pre class="text-[10px] overflow-x-auto max-h-40 text-emerald-300">${escapeHtml(SQL_SCHEMA)}</pre>
+          </div>
+        </div>
+      `);
+
+      document.getElementById('btn-save-pin').onclick = () => {
+        const pin = document.getElementById('set-pin').value.trim();
+        if (pin.length < 4) return showToast('Usa al menos 4 dígitos');
+        state.config.pin = pin;
         saveLocal();
-        showToast('PIN de encargado actualizado');
-      });
+        showToast('PIN actualizado');
+      };
 
-      $('btn-save-supabase').addEventListener('click', async () => {
-        state.sbUrl = $('setting-sb-url').value.trim();
-        state.sbKey = $('setting-sb-key').value.trim();
+      document.getElementById('btn-save-supa').onclick = async () => {
+        state.config.supabaseUrl = document.getElementById('set-url').value.trim();
+        state.config.supabaseKey = document.getElementById('set-key').value.trim();
         saveLocal();
-        await initSupabase();
-        if (state.sbClient) showToast('Conectado a Supabase ✅');
-      });
+        const ok = await connectSupabase();
+        if (ok) showToast('Conectado a Supabase');
+      };
 
-      $('btn-clear-supabase').addEventListener('click', async () => {
-        state.sbUrl = '';
-        state.sbKey = '';
-        $('setting-sb-url').value = '';
-        $('setting-sb-key').value = '';
+      document.getElementById('btn-disconnect-supa').onclick = () => {
+        state.config.supabaseUrl = '';
+        state.config.supabaseKey = '';
         saveLocal();
-        await initSupabase();
-        showToast('Desconectado de Supabase (Modo Local)');
-      });
+        if (realtimeChannel && supabaseClient) supabaseClient.removeChannel(realtimeChannel);
+        supabaseClient = null;
+        updateConnBadge(false, 'Modo Local');
+        showToast('Desconectado (Modo Local)');
+      };
 
-      $('btn-copy-sql').addEventListener('click', () => {
-        const text = $('supabase-sql').textContent;
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast('SQL copiado al portapapeles');
-      });
+      document.getElementById('btn-copy-sql').onclick = () => {
+        navigator.clipboard.writeText(SQL_SCHEMA).then(() => showToast('SQL copiado'));
+      };
+    }
 
-      // ---------- INICIO ----------
-      loadLocal();
+    // =========================================================
+    // EVENTOS INICIALES
+    // =========================================================
+    document.getElementById('modal-close').onclick = closeModal;
+    document.getElementById('modal-overlay').onclick = (e) => { if (e.target.id === 'modal-overlay') closeModal(); };
+    document.getElementById('btn-encargado').onclick = () => {
+      if (state.isManager) {
+        state.isManager = false;
+        renderAll();
+        showToast('Modo Encargado cerrado');
+      } else {
+        openPinModal();
+      }
+    };
+    document.getElementById('btn-logout-manager').onclick = () => {
+      state.isManager = false;
       renderAll();
-      initSupabase();
-    })();
+      showToast('Saliste del Modo Encargado');
+    };
+    document.getElementById('btn-new-task').onclick = () => openTaskForm();
+    document.getElementById('btn-aviso').onclick = openAvisoModal;
+    document.getElementById('btn-edit-aviso-inline').onclick = openAvisoModal;
+    document.getElementById('btn-employees').onclick = openEmployeesModal;
+    document.getElementById('btn-ranking').onclick = openRankingModal;
+    document.getElementById('btn-whatsapp').onclick = openWhatsappModal;
+    document.getElementById('btn-settings').onclick = openSettingsModal;
+    document.getElementById('btn-free-task').onclick = openFreeTaskModal;
+    document.getElementById('btn-undo').onclick = executeUndo;
+
+    document.getElementById('btn-toggle-view').onclick = () => {
+      state.viewMode = state.viewMode === 'pc' ? 'mobile' : 'pc';
+      localStorage.setItem('suma_view_mode', state.viewMode);
+      renderAll();
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        state.activeTab = btn.dataset.tab;
+        renderAll();
+      };
+    });
+
+    document.querySelectorAll('.cfilter-btn, .cfilter-btn-k').forEach(btn => {
+      btn.onclick = () => {
+        state.completedFilter = btn.dataset.cfilter;
+        renderAll();
+      };
+    });
+
+    // Arranque
+    loadLocal();
+    renderAll();
+    connectSupabase();
   </script>
 </body>
 </html>
